@@ -541,6 +541,11 @@ body{overflow-x:hidden;min-height:100dvh}
         <div class="chips" id="txCat"></div>
       </div>
 
+      <div id="txAddBlock" class="hide">
+        <div class="lbl">Sumar al presupuesto de (opcional)</div>
+        <div class="chips" id="txAdd"></div>
+      </div>
+
       <div class="lbl">Descripción</div>
       <input class="note" id="txNote" placeholder="Opcional: ej. almuerzo en el mercado" maxlength="70">
 
@@ -644,6 +649,7 @@ body{overflow-x:hidden;min-height:100dvh}
       <div class="sec">
         <h3 class="sec__t">Presupuesto por categoría</h3>
         <div class="card" id="planBud"></div>
+        <div class="card hide" id="planMoves" style="margin-top:10px;overflow:hidden"></div>
         <p style="font-size:12px;color:var(--muted);margin:9px 4px 0">
           Se copian solos del mes anterior. Toca cualquiera para cambiarlo.</p>
       </div>
@@ -800,6 +806,17 @@ body{overflow-x:hidden;min-height:100dvh}
 </div>
 
 <!-- ============ Hoja: elegir mes ============ -->
+<div class="sh" id="shCover" data-open="0">
+  <div class="sh__bd" data-xc></div>
+  <div class="sh__p" role="dialog" aria-label="Cubrir lo que te pasaste">
+    <div class="sh__g" data-xc></div>
+    <div class="sh__t"><span id="cvTitle">¿De dónde lo sacas?</span></div>
+    <p id="cvSub" style="font-size:13px;color:var(--muted);margin:0 4px 10px"></p>
+    <div class="card" style="overflow:hidden" id="cvBox"></div>
+    <div style="height:10px"></div>
+  </div>
+</div>
+
 <div class="sh" id="shMonth" data-open="0">
   <div class="sh__bd" data-xm></div>
   <div class="sh__p" role="dialog" aria-label="Elegir mes">
@@ -854,6 +871,7 @@ const DEF = () => ({
   balances:{},  // "2026-09": {methodId:monto}
   dayCost:{},   // catId: costo fijo por día (ej. comida: 10), no depende del mes
   payDay:1,     // día de cobro: el "mes" va de ese día al anterior del mes siguiente
+  moves:{},     // "2026-11": [{id,from,to,amount}] presupuesto movido entre categorías
 });
 
 let S;
@@ -970,7 +988,13 @@ function iniMet(k,m){
   if(memo[key]===undefined) memo[key]=vieneDe(k,m)||0;
   return memo[key];
 }
-const budTotal = k => Object.values(budOf(k)).reduce((s,n)=>s+(n||0),0);
+/* presupuesto real de una categoría en el mes = lo que pusiste en Plan
+   + ingresos que sumaste a ella + lo que le pasaste desde otras − lo que pasó a otras */
+const extraIng = (k,c) => sum(txOf(k).filter(t=>t.type==="ingreso"&&t.addTo===c));
+const movesOf  = k => S.moves[k] || [];
+const movNet   = (k,c) => movesOf(k).reduce((s,m)=>s+(m.to===c?m.amount:0)-(m.from===c?m.amount:0),0);
+const limOf    = (k,c) => (budOf(k)[c]||0) + extraIng(k,c) + movNet(k,c);
+const budTotal = k => S.catsE.reduce((s,c)=>s+limOf(k,c.id),0);
 
 /* categorías que además se miden en "días" (cuántos días te alcanza lo que queda) */
 const DIAS_CATS = ["comida","pasajes"];
@@ -1003,9 +1027,9 @@ const soloTienes = (k,resta) => { if(!hayPlata(k)) return null;
 function plataDia(k){
   const costo = diasIds().reduce((s,id)=>s+((costoDia(k,id)||{}).avg||0),0);
   if(!hayPlata(k) || !(costo>0)) return null;
-  const bud=budOf(k), disp=dispTotal(k);
+  const disp=dispTotal(k);
   const reservado = S.catsE.filter(c=>!DIAS_CATS.includes(c.id))
-    .reduce((s,c)=>s+Math.max(0,(bud[c.id]||0)-spentCat(k,c.id)),0);
+    .reduce((s,c)=>s+Math.max(0,limOf(k,c.id)-spentCat(k,c.id)),0);
   const libre = disp-reservado;
   return { disp, reservado, libre, costo, dias: Math.max(0,Math.floor(libre/costo+1e-9)) };
 }
@@ -1013,7 +1037,7 @@ function plataDia(k){
    porSaldo = el saldo real es lo que limita (te pasaste en otra cosa o no te queda plata) */
 function diasCat(k,c){
   const cd=costoDia(k,c); if(!cd) return null;
-  const lim=budOf(k)[c]||0, sp=spentCat(k,c);
+  const lim=limOf(k,c), sp=spentCat(k,c);
   const diasPres = lim>0 ? Math.max(0,Math.floor((lim-sp)/cd.avg+1e-9)) : null;
   const pl=plataDia(k);
   const porSaldo = !!pl && (diasPres===null || pl.dias<diasPres);
@@ -1073,6 +1097,7 @@ function makePad(mountSel, amtSel, valSel, onChange){
    HOJA: NUEVO / EDITAR MOVIMIENTO
    ========================================================= */
 let txType="gasto", txCat=null, txMet=S.methods[0].id, txDate=today(), txEdit=null;
+let txAdd=null;   // ingreso: categoría de gasto cuyo presupuesto sube con este monto
 const otherMet = id => (S.methods.find(m=>m.id!==id) || S.methods[0]).id;
 let trFrom=S.methods[0].id, trTo=otherMet(S.methods[0].id);
 const txPad = makePad("#txPad","#txAmt","#txAmtV", v=>{ $("#txSave").disabled = !(v>0); });
@@ -1110,6 +1135,12 @@ function paintTx(){
     renderChips($("#txCat"), cats, txCat, id=>{ txCat=id; paintTx(); });
     renderChips($("#txMet"), S.methods, txMet, id=>{ txMet=id; paintTx(); });
   }
+  $("#txAddBlock").classList.toggle("hide", txType!=="ingreso");
+  if(txType==="ingreso"){
+    if(txAdd && !S.catsE.find(c=>c.id===txAdd)) txAdd=null;
+    renderChips($("#txAdd"), [{id:"", name:"Ninguno", icon:"—", color:"#6b7a74"}, ...S.catsE], txAdd||"",
+      id=>{ txAdd = id || null; paintTx(); });
+  }
 
   const t=today(), y=isoOf(new Date(Date.now()-864e5));
   $$("#txDate .chip").forEach(b=>{
@@ -1133,7 +1164,7 @@ function hintTx(){
     return;
   }
   if(txType==="gasto"){
-    const lim = budOf(k)[txCat]||0, sp = spentCat(k,txCat);
+    const lim = limOf(k,txCat), sp = spentCat(k,txCat);
     const c = findIn(S.catsE,txCat);
     const dd = DIAS_CATS.includes(txCat) && diasCat(k,txCat);
     const resta = Math.max(0,lim-sp), solo = soloTienes(k,resta);
@@ -1144,11 +1175,13 @@ function hintTx(){
            : solo!==null ? ` · pero solo tienes ${S.currency} ${fmt(solo)}` : "")
       : `Saldo en ${metOf(txMet).name}: ${S.currency} ${fmt(availMet(k,txMet))}`;
   } else {
-    el.textContent = `Saldo en ${metOf(txMet).name}: ${S.currency} ${fmt(availMet(k,txMet))}`;
+    const dest = txAdd && S.catsE.find(c=>c.id===txAdd);
+    el.textContent = `Saldo en ${metOf(txMet).name}: ${S.currency} ${fmt(availMet(k,txMet))}`
+      + (dest ? ` · se sumará al presupuesto de ${dest.name}` : "");
   }
 }
 function resetTx(){
-  txEdit=null; txType="gasto"; txCat=null; txMet=S.methods[0].id; txDate=today();
+  txEdit=null; txType="gasto"; txCat=null; txMet=S.methods[0].id; txDate=today(); txAdd=null;
   trFrom=S.methods[0].id; trTo=otherMet(S.methods[0].id);
   txPad.set(0); $("#txNote").value=""; paintTx();
 }
@@ -1157,7 +1190,7 @@ function openTx(edit){
   if(edit){
     txType=edit.type; txDate=edit.date;
     if(edit.type==="traspaso"){ trFrom=edit.from; trTo=edit.to; }
-    else { txCat=edit.cat; txMet=edit.method; }
+    else { txCat=edit.cat; txMet=edit.method; txAdd=edit.addTo||null; }
     txPad.set(edit.amount); $("#txNote").value = edit.note||"";
   }
   paintTx(); go("new");
@@ -1173,6 +1206,9 @@ $("#txSave").onclick = ()=>{
   const amt = Math.round(txPad.val()*100)/100;
   if(!(amt>0)) return;
   const nota = $("#txNote").value.trim();
+  // para preguntar de dónde sale si este gasto te pasa (más) del presupuesto
+  const kG=mk(txDate), cG=txCat, esGasto=txType==="gasto";
+  const excAntes = esGasto ? spentCat(kG,cG)-limOf(kG,cG) : 0;
 
   if(txType==="traspaso"){
     if(trFrom===trTo){ toast("Elige dos métodos distintos"); return; }
@@ -1186,18 +1222,22 @@ $("#txSave").onclick = ()=>{
       toast(`Traspaso ✓  ${metOf(trFrom).name} → ${metOf(trTo).name}`);
     }
   }else if(txEdit){
-    delete txEdit.from; delete txEdit.to;
+    delete txEdit.from; delete txEdit.to; delete txEdit.addTo;
     Object.assign(txEdit,{type:txType,amount:amt,cat:txCat,method:txMet,
                           note:nota,date:txDate});
+    if(txType==="ingreso" && txAdd) txEdit.addTo = txAdd;
     toast("Cambios guardados");
   }else{
-    S.txs.push({id:uid(),type:txType,amount:amt,cat:txCat,method:txMet,
-                note:nota,date:txDate,ts:Date.now()});
-    toast(txType==="gasto"?"Gasto registrado ✓":"Ingreso registrado ✓");
+    const t={id:uid(),type:txType,amount:amt,cat:txCat,method:txMet,note:nota,date:txDate,ts:Date.now()};
+    if(txType==="ingreso" && txAdd) t.addTo = txAdd;
+    S.txs.push(t);
+    toast(txType==="gasto" ? "Gasto registrado ✓"
+      : t.addTo ? `Ingreso registrado ✓  +${S.currency} ${fmt(amt)} a ${findIn(S.catsE,t.addTo).name}` : "Ingreso registrado ✓");
   }
   const wasEdit = !!txEdit;
   save(); VM = mk(txDate); resetTx(); renderAll();
   if(wasEdit) go("home");
+  if(esGasto && limOf(kG,cG)>0 && spentCat(kG,cG)-limOf(kG,cG) > Math.max(0,excAntes)+0.004) cubrir(kG,cG);
 };
 $("#txDel").onclick = ()=>{
   if(!txEdit) return;
@@ -1282,14 +1322,17 @@ function renderHome(){
     if(cp) cp.onclick=()=>{ const p=prevM(VM);
       if(cerrarMes(p)) toast(`${cap(MES[+p.slice(5)-1])} cerrado: su sobrante ya no se suma`); };
     // categorías excedidas: ese exceso sale del resto de la plata
-    const bud=budOf(VM);
-    const exc = S.catsE.map(c=>({c, d:spentCat(VM,c.id)-(bud[c.id]||0)})).filter(x=>(bud[x.c.id]||0)>0 && x.d>0.004)
+    const exc = S.catsE.map(c=>({c, d:spentCat(VM,c.id)-limOf(VM,c.id)})).filter(x=>limOf(VM,x.c.id)>0 && x.d>0.004)
                      .sort((a,b)=>b.d-a.d);
     const ob=$("#bpOver");
     ob.classList.toggle("hide", !exc.length);
-    ob.innerHTML = exc.map(({c,d})=>`<div>⚠️ Te pasaste ${S.currency} ${fmt(d)} en ${esc(c.name)}</div>`).join("")
-      + (exc.length ? `<div style="font-weight:400;margin-top:3px">Ese exceso sale del resto de tu plata${
-          dl.length?`: por eso te alcanzan menos días de ${dl.map(x=>esc(x.c.name.toLowerCase())).join(" y ")}`:""}.</div>` : "");
+    const totExc = exc.reduce((s,x)=>s+x.d,0), nd = dl.length && diasDe(VM,totExc);
+    ob.innerHTML = exc.map(({c,d})=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+        <span>⚠️ Te pasaste ${S.currency} ${fmt(d)} en ${esc(c.name)}</span>
+        <button class="chip" data-cover="${c.id}" style="padding:4px 11px;font-size:12px">Cubrir</button></div>`).join("")
+      + (exc.length ? `<div style="font-weight:400;margin-top:3px">Si no lo cubres, sale de tu plata libre${
+          nd ? `: te quita unos ${nd} ${nd===1?"día":"días"} de ${nombresDias()}` : ""}. Toca «Cubrir» para sacarlo de otra categoría.</div>` : "");
+    ob.onclick = e=>{ const b=e.target.closest("[data-cover]"); if(b) cubrir(VM,b.dataset.cover); };
   } else $("#budBlock").classList.add("hide");
 
   // filtros
@@ -1361,7 +1404,8 @@ function rowTx(t){
     <span class="tx__i" style="background:${rgba(c.color,.15)}">${c.icon}
       <b style="background:${rgba(m.color,.9)}" title="${esc(m.name)}">${m.icon}</b></span>
     <span class="tx__b"><span class="tx__c">${esc(c.name)}</span>
-      <span class="tx__n">${t.note?esc(t.note)+" · ":""}${esc(m.name)}</span></span>
+      <span class="tx__n">${t.note?esc(t.note)+" · ":""}${esc(m.name)}${(()=>{ const d=t.addTo&&S.catsE.find(c=>c.id===t.addTo);
+        return d ? ` · para ${esc(d.name)}` : ""; })()}</span></span>
     <span class="tx__a" style="color:${inc?"var(--accent-dk)":"var(--ink)"}">${inc?"+":"−"}${S.currency} ${fmt(t.amount)}</span>
   </button>`;
 }
@@ -1399,7 +1443,13 @@ function renderPlan(){
 
   const bud=budOf(VM), pb=$("#planBud");
   pb.innerHTML = S.catsE.map(c=>{
-    const lim=bud[c.id]||0, sp=spentCat(VM,c.id);
+    const lim=limOf(VM,c.id), base=bud[c.id]||0, sp=spentCat(VM,c.id);
+    // de dónde sale la diferencia entre lo que pusiste y el presupuesto real
+    const ajustes = (()=>{ const ex=extraIng(VM,c.id), ms=movesOf(VM), partes=[];
+      if(ex>0.004) partes.push(`+${fmt(ex)} de ingresos`);
+      ms.filter(m=>m.to===c.id).forEach(m=>partes.push(`+${fmt(m.amount)} de ${esc(findIn(S.catsE,m.from).name)}`));
+      ms.filter(m=>m.from===c.id).forEach(m=>partes.push(`−${fmt(m.amount)} a ${esc(findIn(S.catsE,m.to).name)}`));
+      return partes.length ? `<span class="row__s"><span>Pusiste ${fmt(base)} · ${partes.join(" · ")}</span></span>` : ""; })();
     const p = lim>0 ? Math.min(100,sp/lim*100) : 0;
     const cls = lim>0 ? (sp>lim?"over":(p>=80?"warn":"")) : "";
     return `<button class="row" data-bud="${c.id}">
@@ -1411,6 +1461,7 @@ function renderPlan(){
         <span class="row__s"><span>Gastado ${S.currency} ${fmt(sp)}</span>
           <span style="color:${sp>lim?"var(--coral-dk)":"var(--muted)"}">${sp>lim?"excedido "+fmt(sp-lim):"quedan "+fmt(lim-sp)}</span></span>`
         :`<span class="row__s"><span>Gastado ${S.currency} ${fmt(sp)}</span></span>`}
+        ${ajustes}
         ${(()=>{ if(DIAS_CATS.includes(c.id) || !(lim>sp)) return "";
           const solo=soloTienes(VM,lim-sp); if(solo===null) return "";
           return `<span class="row__s"><span style="color:var(--coral-dk)">Pero solo tienes ${S.currency} ${fmt(solo)} en total</span></span>`; })()}
@@ -1434,8 +1485,24 @@ function renderPlan(){
       return; }
     const b=e.target.closest("[data-bud]"); if(!b) return;
     const c=findIn(S.catsE,b.dataset.bud);
-    askAmount(`Presupuesto: ${c.name}`, cap(mName(VM)), bud[c.id]||0,
+    const conAjustes = Math.abs(limOf(VM,c.id)-(bud[c.id]||0))>0.004;
+    askAmount(`Presupuesto: ${c.name}`, conAjustes ? "Lo que pones tú, sin extras ni movimientos" : cap(mName(VM)), bud[c.id]||0,
       v=>{ if(v>0) bud[c.id]=v; else delete bud[c.id]; }); };
+}
+/* presupuesto movido entre categorías este mes (al cubrir lo que te pasaste), con deshacer */
+function renderMoves(){
+  const mv=movesOf(VM), box=$("#planMoves");
+  box.classList.toggle("hide", !mv.length);
+  box.innerHTML = mv.length ? `<div style="padding:11px 14px 2px;font-size:12.5px;font-weight:600;color:var(--muted)">Presupuesto que moviste este mes</div>`
+    + mv.map(m=>{ const a=findIn(S.catsE,m.from), b=findIn(S.catsE,m.to);
+      return `<div class="row" style="cursor:default">
+        <span class="row__b"><span class="row__t"><span>${a.icon} ${esc(a.name)} → ${b.icon} ${esc(b.name)}</span>
+          <span class="row__v">${S.currency} ${fmt(m.amount)}</span></span>
+          <span class="row__s"><span>Para cubrir lo que te pasaste en ${esc(b.name)}</span>
+            <button class="row__set" data-undo="${m.id}" style="background:none;border:0;padding:0;cursor:pointer">Deshacer</button></span>
+        </span></div>`; }).join("") : "";
+  box.onclick = e=>{ const b=e.target.closest("[data-undo]"); if(!b) return;
+    S.moves[VM]=movesOf(VM).filter(m=>m.id!==b.dataset.undo); save(); renderAll(); toast("Movimiento deshecho"); };
 }
 /* fila para fijar el costo por día de una categoría medida en días (ej. el menú) */
 function diaRow(c){
@@ -1459,7 +1526,7 @@ function renderClose(){
     return;
   }
   const dif=bt-sp, ok=dif>=0;
-  const filas = S.catsE.map(c=>({c,lim:budOf(VM)[c.id]||0,sp:spentCat(VM,c.id)}))
+  const filas = S.catsE.map(c=>({c,lim:limOf(VM,c.id),sp:spentCat(VM,c.id)}))
                        .filter(r=>r.lim>0||r.sp>0);
   const cumplidas = filas.filter(r=>r.lim>0 && r.sp<=r.lim).length;
   const conLimite = filas.filter(r=>r.lim>0).length;
@@ -1666,7 +1733,9 @@ $("#iDel").onclick = ()=>{
     if(curKey==="catsE" && t.type==="gasto"   && t.cat===curItem.id) t.cat=fb;
     if(curKey==="catsI" && t.type==="ingreso" && t.cat===curItem.id) t.cat=fb;
   });
-  if(curKey==="catsE"){ Object.values(S.budgets).forEach(b=>delete b[curItem.id]); delete S.dayCost[curItem.id]; }
+  if(curKey==="catsE"){ Object.values(S.budgets).forEach(b=>delete b[curItem.id]); delete S.dayCost[curItem.id];
+    Object.keys(S.moves).forEach(k=>{ S.moves[k]=S.moves[k].filter(m=>m.from!==curItem.id&&m.to!==curItem.id); });
+    S.txs.forEach(t=>{ if(t.addTo===curItem.id) delete t.addTo; }); }
   if(curKey==="methods"){
     Object.values(S.balances).forEach(b=>delete b[curItem.id]);
     S.txs = S.txs.filter(t=>!(isTr(t) && t.from===t.to));   // traspasos que quedaron sin sentido
@@ -1674,6 +1743,38 @@ $("#iDel").onclick = ()=>{
   S[curKey]=rest; save(); closeSheet(shItem); drawList(); renderAll(); toast("Eliminado");
 };
 $$("[data-ed]").forEach(b=>b.onclick=()=>openList(b.dataset.ed));
+
+/* =========================================================
+   Cubrir lo que te pasaste: elegir de qué presupuesto sale
+   ========================================================= */
+const shCover=$("#shCover");
+// días de comida/pasajes que equivale un monto (null si no hay costo por día o no se sabe la plata)
+const diasDe = (k,monto) => { const pl=plataDia(k); return pl ? Math.max(1,Math.round(monto/pl.costo)) : null; };
+const nombresDias = () => diasIds().map(id=>findIn(S.catsE,id).name.toLowerCase()).join(" y ");
+function cubrir(k,c){
+  const exc = spentCat(k,c)-limOf(k,c); if(!(exc>0.004)) return;
+  const cat=findIn(S.catsE,c), nd=diasDe(k,exc);
+  const fuentes = S.catsE.filter(x=>x.id!==c).map(x=>({x, r:limOf(k,x.id)-spentCat(k,x.id)})).filter(f=>f.r>0.004);
+  $("#cvTitle").textContent = `Te pasaste ${S.currency} ${fmt(exc)} en ${cat.name}`;
+  $("#cvSub").textContent = fuentes.length ? "¿De qué presupuesto lo sacas? Esa plata pasa de esa categoría a esta."
+                                           : "Ninguna otra categoría tiene presupuesto libre.";
+  $("#cvBox").innerHTML = fuentes.map(({x,r})=>`<button class="row" data-cv="${x.id}">
+      <span class="dot" style="width:34px;height:34px;border-radius:11px;font-size:16px;background:${rgba(x.color,.16)}">${x.icon}</span>
+      <span class="row__b"><span class="row__t"><span>De ${esc(x.name)}</span>
+        <span class="row__v">−${fmt(Math.min(exc,r))}</span></span>
+        <span class="row__s"><span>Le quedan ${S.currency} ${fmt(r)}${r<exc-0.004?" · cubre solo una parte":""}</span></span></span></button>`).join("")
+    + `<button class="row" data-cv="">
+      <span class="dot" style="width:34px;height:34px;border-radius:11px;font-size:16px;background:${rgba("#0ea47a",.16)}">💰</span>
+      <span class="row__b"><span class="row__t"><span>De mi plata libre</span></span>
+        <span class="row__s"><span>No muevo nada${nd?`: te quita unos ${nd} ${nd===1?"día":"días"} de ${nombresDias()}`:""}</span></span></span></button>`;
+  $("#cvBox").onclick = e=>{ const b=e.target.closest("[data-cv]"); if(!b) return;
+    const from=b.dataset.cv;
+    if(from){ const amt=Math.round(Math.min(exc, limOf(k,from)-spentCat(k,from))*100)/100;
+      (S.moves[k] ||= []).push({id:uid(), from, to:c, amount:amt}); save();
+      toast(`Listo: ${S.currency} ${fmt(amt)} de ${findIn(S.catsE,from).name} pasaron a ${cat.name}`); }
+    closeSheet(shCover); renderAll(); };
+  openSheet(shCover);
+}
 
 /* =========================================================
    Selector de mes
@@ -1773,6 +1874,7 @@ $$("[data-xa]").forEach(e=>e.onclick=()=>closeSheet(shAmt));
 $$("[data-xl]").forEach(e=>e.onclick=()=>closeSheet(shList));
 $$("[data-xi]").forEach(e=>e.onclick=()=>closeSheet(shItem));
 $$("[data-xm]").forEach(e=>e.onclick=()=>closeSheet(shMonth));
+$$("[data-xc]").forEach(e=>e.onclick=()=>closeSheet(shCover));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape")
   $$('.sh[data-open="1"]').forEach(closeSheet); });
 
@@ -1794,7 +1896,7 @@ function renderAll(){
   ensureBudget(VM);
   $$(".mLabel").forEach(e=>e.textContent=mLabel(VM));
   $$("[data-cur]").forEach(e=>e.textContent=S.currency);
-  renderHome(); renderPlan(); renderRep(); renderCfg(); renderClose(); paintTx();
+  renderHome(); renderPlan(); renderMoves(); renderRep(); renderCfg(); renderClose(); paintTx();
 }
 renderAll();
 
