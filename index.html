@@ -1058,6 +1058,25 @@ function plataDetalle(k,pl){
 const diasTxt = d => d.dias===null ? "" :
   d.dias===0 ? "no alcanza para otro día" : `≈ ${d.dias} ${d.dias===1?"día":"días"}`;
 
+/* último día que cubre lo que queda (solo en el mes actual). Si hoy ya gastaste en esa
+   categoría, hoy ya está cubierto y se cuenta desde mañana */
+function hastaDe(k,c,d){
+  if(k!==mk(today()) || !d || !(d.dias>0)) return null;
+  const yaHoy = txOf(k).some(t=>t.type==="gasto" && t.cat===c && t.date===today());
+  const f=new Date(today()+"T00:00:00"); f.setDate(f.getDate() + (yaHoy?1:0) + d.dias - 1);
+  return f;
+}
+// "≈ 22 días, hasta el 2 ene"
+const diasFecha = (k,c,d) => { const h=hastaDe(k,c,d); return diasTxt(d) + (h ? `, hasta el ${diaMes(h)}` : ""); };
+/* barrita bajo cada categoría en Inicio: de hoy al cobro, llena hasta donde alcanza */
+function lineaCobro(c,d){
+  if(VM!==mk(today()) || d.dias===null) return "";
+  const pc=proxCobro(), h=hastaDe(VM,c,d), hoy=new Date(today()+"T00:00:00");
+  const cubre = h ? Math.round((h-hoy)/864e5)+1 : 0;       // días desde hoy (incluido) que cubre
+  const llega = cubre>=pc.dias;
+  return `<div class="bar bar--sm" style="margin:3px 0 6px"><span class="${llega?"":"over"}" style="width:${Math.min(100,cubre/pc.dias*100)}%"></span></div>`;
+}
+
 /* =========================================================
    TECLADO NUMÉRICO PROPIO  (no dispara el teclado del sistema)
    ========================================================= */
@@ -1171,7 +1190,7 @@ function hintTx(){
     el.textContent = lim>0
       ? (sp>lim ? `${c.name}: ya te pasaste ${S.currency} ${fmt(sp-lim)} de los ${S.currency} ${fmt(lim)} de este mes`
                 : `${c.name}: quedan ${S.currency} ${fmt(resta)} de ${S.currency} ${fmt(lim)} este mes`)
-        + (dd && diasTxt(dd) ? ` · ${diasTxt(dd)}${porQue(dd)?" "+porQue(dd):""}`
+        + (dd && diasTxt(dd) ? ` · ${diasFecha(k,txCat,dd)}${porQue(dd)?" "+porQue(dd):""}`
            : solo!==null ? ` · pero solo tienes ${S.currency} ${fmt(solo)}` : "")
       : `Saldo en ${metOf(txMet).name}: ${S.currency} ${fmt(availMet(k,txMet))}`;
   } else {
@@ -1311,7 +1330,11 @@ function renderHome(){
     const dl = diasIds().map(id=>({c:findIn(S.catsE,id), d:diasCat(VM,id)})).filter(x=>x.d&&diasTxt(x.d));
     const pl = dl.length && plataDia(VM), pd = pl && plataDetalle(VM,pl);
     $("#bpDays").innerHTML = dl.map(({c,d})=>
-        `<div style="${d.porSaldo?"color:var(--coral-dk)":""}">${c.icon} ${esc(c.name)}: ${diasTxt(d)}${porQue(d)?` (${porQue(d)})`:""}</div>`).join("")
+        `<div style="${d.porSaldo?"color:var(--coral-dk)":""}">${c.icon} ${esc(c.name)}: ${diasFecha(VM,c.id,d)}${porQue(d)?` (${porQue(d)})`:""}</div>`
+        + lineaCobro(c.id,d)).join("")
+      + (dl.length && VM===mk(today()) ? (()=>{ const pc=proxCobro();
+          return `<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:400;color:var(--muted);margin:-1px 0 4px">
+            <span>Hoy ${diaMes(new Date(today()+"T00:00:00"))}</span><span>${S.payDay>1?"Cobro":"Fin de mes"} ${pc.fecha}</span></div>`; })() : "")
       + (pd ? `<div style="font-weight:400;color:var(--muted);margin-top:2px">${pd.txt}</div>`
           + (pd.sinConfirmar.length ? (()=>{ const pm=MES[+prevM(VM).slice(5)-1];
               return `<div style="font-weight:400;color:var(--coral-dk)">* Viene de ${pm} sin confirmar. Si ese sobrante se fue a tus ahorros, cierra ${pm} y deja de sumarse. Si lo tienes pero es otro monto, toca ${pd.sinConfirmar.join(" o ")} arriba y corrígelo.</div>
@@ -1385,7 +1408,7 @@ function cobroTxt(dl){
     + (falta>0.004
       ? `<div style="color:var(--coral-dk)">No te alcanza hasta ${hasta}: te faltan unos ${S.currency} ${fmt(falta)}</div>`
       : corto.length
-      ? `<div style="color:var(--coral-dk)">Tu presupuesto no llega hasta ${hasta}: ${corto.map(x=>`${esc(x.c.name.toLowerCase())} ${diasTxt(x.d)}`).join(", ")}</div>`
+      ? `<div style="color:var(--coral-dk)">Tu presupuesto no llega hasta ${hasta}: ${corto.map(x=>`${esc(x.c.name.toLowerCase())} ${diasFecha(VM,x.c.id,x.d)}`).join("; ")}</div>`
       : `<div>✓ Te alcanza hasta ${hasta}</div>`);
 }
 function rowTx(t){
@@ -1466,7 +1489,7 @@ function renderPlan(){
           const solo=soloTienes(VM,lim-sp); if(solo===null) return "";
           return `<span class="row__s"><span style="color:var(--coral-dk)">Pero solo tienes ${S.currency} ${fmt(solo)} en total</span></span>`; })()}
         ${(()=>{ const d=DIAS_CATS.includes(c.id)&&diasCat(VM,c.id); if(!d) return "";
-          const t=diasTxt(d), prom = d.fijo ? `${S.currency} ${fmt(d.avg)} por día (fijo)`
+          const t=diasFecha(VM,c.id,d), prom = d.fijo ? `${S.currency} ${fmt(d.avg)} por día (fijo)`
                                             : `prom. ${S.currency} ${fmt(d.avg)} por día`;
           const nota = d.porSaldo
             ? (d.diasPres!==null ? `Limitado por tu saldo · tu presupuesto daría ${diasTxt({dias:d.diasPres})}` : "Según tu saldo disponible")
@@ -1555,7 +1578,7 @@ function renderClose(){
       const sinLim=r.lim===0, bien=!sinLim&&r.sp<=r.lim;
       const d=r.lim-r.sp;
       const dd = DIAS_CATS.includes(r.c.id) && diasCat(VM,r.c.id);
-      const dt = dd && diasTxt(dd);
+      const dt = dd && diasFecha(VM,r.c.id,dd);
       return `<div class="row" style="cursor:default">
         <span class="dot" style="width:30px;height:30px;border-radius:10px;font-size:14px;background:${rgba(r.c.color,.16)}">${r.c.icon}</span>
         <span class="row__b"><span class="row__t">
