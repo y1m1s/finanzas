@@ -175,6 +175,9 @@ h1,h2,h3,h4,p{margin:0}
 .row__s>span:last-child:not(:first-child){text-align:right}
 .row .bar{margin-top:6px}
 .row__set{font-size:12.5px;color:var(--accent-dk);font-weight:600}
+.wd{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface);
+  font:600 11.5px var(--font);color:var(--muted);cursor:pointer;padding:0;flex:none}
+.wd.on{background:var(--accent);border-color:var(--accent);color:#fff}
 
 /* ============ Informes ============ */
 .stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
@@ -872,6 +875,7 @@ const DEF = () => ({
   dayCost:{},   // catId: costo fijo por día (ej. comida: 10), no depende del mes
   payDay:1,     // día de cobro: el "mes" va de ese día al anterior del mes siguiente
   moves:{},     // "2026-11": [{id,from,to,amount}] presupuesto movido entre categorías
+  dayDays:{},   // catId: días de la semana en que se gasta (0 = domingo … 6 = sábado); sin dato = todos
 });
 
 let S;
@@ -1040,8 +1044,44 @@ function diasCat(k,c){
   const lim=limOf(k,c), sp=spentCat(k,c);
   const diasPres = lim>0 ? Math.max(0,Math.floor((lim-sp)/cd.avg+1e-9)) : null;
   const pl=plataDia(k);
-  const porSaldo = !!pl && (diasPres===null || pl.dias<diasPres);
-  return { ...cd, lim, diasPres, diasSaldo: pl ? pl.dias : null, porSaldo, dias: porSaldo ? pl.dias : diasPres };
+  // en el mes actual se recorre el calendario (respeta los días de la semana en que se gasta)
+  const diasSaldo = !pl ? null : k===mk(today()) ? simPlata(k,pl)[c] : pl.dias;
+  const porSaldo = diasSaldo!==null && (diasPres===null || diasSaldo<diasPres);
+  return { ...cd, lim, diasPres, diasSaldo, porSaldo, dias: porSaldo ? diasSaldo : diasPres };
+}
+/* ---------- días de la semana en que se gasta en cada categoría ---------- */
+const diasSemana = c => S.dayDays[c] || [0,1,2,3,4,5,6];
+const gastaEl    = (c,f) => diasSemana(c).includes(f.getDay());
+const hoyD       = () => new Date(today()+"T00:00:00");
+const yaGastoHoy = (k,c) => txOf(k).some(t=>t.type==="gasto" && t.cat===c && t.date===today());
+// primer día que falta cubrir: hoy, o mañana si hoy ya gastaste en esa categoría
+const desdeDe    = (k,c) => { const f=hoyD(); if(yaGastoHoy(k,c)) f.setDate(f.getDate()+1); return f; };
+// "lun a sáb", "lun a vie" o las letras de los días; vacío si son todos
+function resumenDias(c){
+  const s=diasSemana(c).join();
+  return s==="0,1,2,3,4,5,6" ? "" : s==="1,2,3,4,5,6" ? "lun a sáb" : s==="1,2,3,4,5" ? "lun a vie"
+    : diasSemana(c).map(w=>["dom","lun","mar","mié","jue","vie","sáb"][w]).join(", ");
+}
+/* plata libre del mes actual recorriendo el calendario desde hoy: cada día cuesta lo de las
+   categorías que se gastan ese día de la semana. Devuelve cuántos de sus días cubre cada una */
+function simPlata(k,pl){
+  const key="sim|"+k; if(memo[key]) return memo[key];
+  const cats=diasIds().map(id=>({id, cd:costoDia(k,id), ya:yaGastoHoy(k,id)})).filter(x=>x.cd);
+  const cnt={}; cats.forEach(x=>cnt[x.id]=0);
+  let resto=Math.max(0,pl.libre); const f=hoyD();
+  for(let g=0; g<800; g++){
+    const hoyCats=cats.filter(x=>gastaEl(x.id,f) && !(g===0 && x.ya));
+    const costo=hoyCats.reduce((s,x)=>s+x.cd.avg,0);
+    if(costo>0){ if(resto+1e-9<costo) break; resto-=costo; hoyCats.forEach(x=>cnt[x.id]++); }
+    f.setDate(f.getDate()+1);
+  }
+  return memo[key]=cnt;
+}
+// días de gasto de c que faltan cubrir hasta el día antes del cobro
+function diasHastaCobro(k,c){
+  const fin=hoyD(); fin.setDate(fin.getDate()+proxCobro().dias);
+  let n=0; for(const f=desdeDe(k,c); f<fin; f.setDate(f.getDate()+1)) if(gastaEl(c,f)) n++;
+  return n;
 }
 // qué limita los días: el saldo, el presupuesto o (sin datos de plata) nada que aclarar
 const porQue = d => d.porSaldo ? "por tu saldo" : d.diasSaldo!==null && d.diasPres!==null ? "por tu presupuesto" : "";
@@ -1062,19 +1102,22 @@ const diasTxt = d => d.dias===null ? "" :
    categoría, hoy ya está cubierto y se cuenta desde mañana */
 function hastaDe(k,c,d){
   if(k!==mk(today()) || !d || !(d.dias>0)) return null;
-  const yaHoy = txOf(k).some(t=>t.type==="gasto" && t.cat===c && t.date===today());
-  const f=new Date(today()+"T00:00:00"); f.setDate(f.getDate() + (yaHoy?1:0) + d.dias - 1);
-  return f;
+  // el día número d.dias en que se gasta en c, contando desde hoy (o mañana si hoy ya gastaste)
+  const f=desdeDe(k,c); let n=0;
+  for(let g=0; g<800; g++, f.setDate(f.getDate()+1))
+    if(gastaEl(c,f) && ++n===d.dias) return f;
+  return null;
 }
-// "≈ 22 días, hasta el 2 ene"
-const diasFecha = (k,c,d) => { const h=hastaDe(k,c,d); return diasTxt(d) + (h ? `, hasta el ${diaMes(h)}` : ""); };
-/* barrita bajo cada categoría en Inicio: de hoy al cobro, llena hasta donde alcanza */
+// "≈ 22 días (lun a sáb), hasta el 2 ene"
+const diasFecha = (k,c,d) => { const h=hastaDe(k,c,d), rd=resumenDias(c);
+  return diasTxt(d) + (rd && d.dias>0 ? ` (${rd})` : "") + (h ? `, hasta el ${diaMes(h)}` : ""); };
+/* barrita bajo cada categoría en Inicio: de hoy al cobro, llena según cuántos de los días
+   de gasto que faltan hasta el cobro alcanza a cubrir */
 function lineaCobro(c,d){
   if(VM!==mk(today()) || d.dias===null) return "";
-  const pc=proxCobro(), h=hastaDe(VM,c,d), hoy=new Date(today()+"T00:00:00");
-  const cubre = h ? Math.round((h-hoy)/864e5)+1 : 0;       // días desde hoy (incluido) que cubre
-  const llega = cubre>=pc.dias;
-  return `<div class="bar bar--sm" style="margin:3px 0 6px"><span class="${llega?"":"over"}" style="width:${Math.min(100,cubre/pc.dias*100)}%"></span></div>`;
+  const falta=diasHastaCobro(VM,c), llega = d.dias>=falta;
+  const pct = falta>0 ? Math.min(100,d.dias/falta*100) : 100;
+  return `<div class="bar bar--sm" style="margin:3px 0 6px"><span class="${llega?"":"over"}" style="width:${pct}%"></span></div>`;
 }
 
 /* =========================================================
@@ -1401,9 +1444,11 @@ function cobroTxt(dl){
   if(VM!==mk(today()) || !dl.length) return "";
   const pc=proxCobro(), hasta = S.payDay>1 ? `tu cobro (${pc.fecha})` : `fin de mes`;
   const pl=plataDia(VM);
-  const falta = pl ? pc.dias*pl.costo - Math.max(0,pl.libre) : 0;
+  // lo que cuestan los días de gasto que faltan hasta el cobro − la plata libre
+  const necesita = dl.reduce((s,x)=>s+diasHastaCobro(VM,x.c.id)*x.d.avg,0);
+  const falta = pl ? necesita - Math.max(0,pl.libre) : 0;
   // categorías que no llegan al cobro (por saldo o por presupuesto)
-  const corto = dl.filter(x=>x.d.dias<pc.dias);
+  const corto = dl.filter(x=>x.d.dias<diasHastaCobro(VM,x.c.id));
   return `<div style="font-weight:400;color:var(--muted);margin-top:6px">📅 Faltan ${pc.dias} ${pc.dias===1?"día":"días"} para ${hasta}</div>`
     + (falta>0.004
       ? `<div style="color:var(--coral-dk)">No te alcanza hasta ${hasta}: te faltan unos ${S.currency} ${fmt(falta)}</div>`
@@ -1501,6 +1546,11 @@ function renderPlan(){
       </span></button>${DIAS_CATS.includes(c.id) ? diaRow(c) : ""}`;
   }).join("");
   pb.onclick = e=>{
+    const wd=e.target.closest("[data-wd]");
+    if(wd){ const [cid,w]=wd.dataset.wd.split("|"), set=new Set(diasSemana(cid));
+      if(set.has(+w)){ if(set.size===1){ toast("Deja al menos un día"); return; } set.delete(+w); } else set.add(+w);
+      if(set.size===7) delete S.dayDays[cid]; else S.dayDays[cid]=[...set].sort();
+      save(); renderAll(); return; }
     const dy=e.target.closest("[data-day]");
     if(dy){ const c=findIn(S.catsE,dy.dataset.day);
       askAmount(`Costo por día: ${c.name}`, "Pon 0 para usar tu promedio", S.dayCost[c.id]||0,
@@ -1536,7 +1586,12 @@ function diaRow(c){
       <span class="row__t"><span>Costo por día · ${esc(c.name)}</span>
         <span class="row__v">${v>0?S.currency+" "+fmt(v):'<span class="row__set">Fijar</span>'}</span></span>
       <span class="row__s"><span>${v>0?"Los días se calculan con este costo":"Sin fijar: se usa tu promedio de gasto"}</span></span>
-    </span></button>`;
+    </span></button>
+  <div class="row" style="cursor:default;padding-top:9px;padding-bottom:11px;padding-left:60px">
+    <span class="row__b"><span style="display:block;font-size:12px;color:var(--muted);margin-bottom:7px">Días que gastas en ${esc(c.name.toLowerCase())}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">${[1,2,3,4,5,6,0].map(w=>
+        `<button class="wd ${diasSemana(c.id).includes(w)?"on":""}" data-wd="${c.id}|${w}" aria-label="${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][w]}">${"DLMMJVS"[w]}</button>`).join("")}</span>
+    </span></div>`;
 }
 
 /* ---------- cierre de mes ---------- */
@@ -1756,7 +1811,7 @@ $("#iDel").onclick = ()=>{
     if(curKey==="catsE" && t.type==="gasto"   && t.cat===curItem.id) t.cat=fb;
     if(curKey==="catsI" && t.type==="ingreso" && t.cat===curItem.id) t.cat=fb;
   });
-  if(curKey==="catsE"){ Object.values(S.budgets).forEach(b=>delete b[curItem.id]); delete S.dayCost[curItem.id];
+  if(curKey==="catsE"){ Object.values(S.budgets).forEach(b=>delete b[curItem.id]); delete S.dayCost[curItem.id]; delete S.dayDays[curItem.id];
     Object.keys(S.moves).forEach(k=>{ S.moves[k]=S.moves[k].filter(m=>m.from!==curItem.id&&m.to!==curItem.id); });
     S.txs.forEach(t=>{ if(t.addTo===curItem.id) delete t.addTo; }); }
   if(curKey==="methods"){
