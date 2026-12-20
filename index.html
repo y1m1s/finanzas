@@ -346,6 +346,8 @@ h1,h2,h3,h4,p{margin:0}
 .inline2{display:flex;gap:10px}
 .inline2 .field:first-child{flex:0 0 78px}
 .inline2 .field:last-child{flex:1}
+.inl-eq .field:first-child,.inl-eq .field:last-child{flex:1;min-width:0}
+.seg button.on[data-dt]{background:var(--ink)}
 
 .toast{position:fixed;left:50%;bottom:calc(var(--navh) + 26px + var(--sb));
   transform:translate(-50%,16px);background:var(--ink);color:#fff;padding:12px 20px;
@@ -602,6 +604,11 @@ body{overflow-x:hidden;min-height:100dvh}
         <div class="mrow" id="balRow"></div>
       </div>
 
+      <div class="sec hide" id="fundSec">
+        <h3 class="sec__t">Tus fondos</h3>
+        <div class="card" id="fundBox" style="overflow:hidden"></div>
+      </div>
+
       <div class="sec" id="budBlock">
         <h3 class="sec__t">Presupuesto del mes</h3>
         <div class="card" style="padding:15px">
@@ -614,6 +621,11 @@ body{overflow-x:hidden;min-height:100dvh}
           <div style="font-size:12.5px;font-weight:600;color:var(--accent-dk);margin-top:4px" id="bpDays"></div>
           <div class="hide" style="font-size:12.5px;font-weight:600;color:var(--coral-dk);background:var(--coral-soft);border-radius:var(--r-sm);padding:9px 11px;margin-top:10px" id="bpOver"></div>
         </div>
+      </div>
+
+      <div class="sec hide" id="debtSec">
+        <h3 class="sec__t">Deudas</h3>
+        <div class="card" id="debtHome" style="overflow:hidden"></div>
       </div>
 
       <div class="sec">
@@ -655,6 +667,13 @@ body{overflow-x:hidden;min-height:100dvh}
         <div class="card hide" id="planMoves" style="margin-top:10px;overflow:hidden"></div>
         <p style="font-size:12px;color:var(--muted);margin:9px 4px 0">
           Se copian solos del mes anterior. Toca cualquiera para cambiarlo.</p>
+      </div>
+
+      <div class="sec">
+        <h3 class="sec__t">Deudas</h3>
+        <div class="card" id="debtPlan" style="overflow:hidden"></div>
+        <p style="font-size:12px;color:var(--muted);margin:9px 4px 0">
+          Toca una deuda para registrar un pago. Si pagas con Yape o Efectivo, sale de tu plata del día a día; con «Plata aparte» (el resto de tu sueldo o tu ahorro), no.</p>
       </div>
 
       <div class="sec" id="closeSec">
@@ -798,6 +817,13 @@ body{overflow-x:hidden;min-height:100dvh}
         <input class="note" id="iName" maxlength="22" placeholder="Ej. Comida"></div>
     </div>
     <div class="field"><label>Color</label><div class="swatch" id="iSw"></div></div>
+    <div class="field hide" id="iFundBox">
+      <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:2px 4px 4px;font-size:14px;font-weight:600;color:var(--ink)">
+        <input type="checkbox" id="iFund" style="margin:2px 0 0;width:18px;height:18px;flex:none;accent-color:var(--accent)">
+        <span><span id="iFundT">Es un fondo</span>
+          <span id="iFundS" style="display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:3px"></span></span>
+      </label>
+    </div>
     <div class="acts">
       <button class="btn btn--x" data-xi aria-label="Cerrar">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -827,6 +853,72 @@ body{overflow-x:hidden;min-height:100dvh}
     <div class="sh__t"><span>Elegir mes</span></div>
     <div class="card" style="overflow:hidden" id="mBox"></div>
     <div style="height:10px"></div>
+  </div>
+</div>
+
+<!-- ============ Hoja: nueva / editar deuda ============ -->
+<div class="sh" id="shDebt" data-open="0">
+  <div class="sh__bd" data-xd></div>
+  <div class="sh__p" role="dialog" aria-label="Deuda">
+    <div class="sh__g" data-xd></div>
+    <div class="sh__t"><span id="dTitle">Nueva deuda</span></div>
+    <div class="field"><label>¿A quién le debes?</label>
+      <input class="note" id="dName" maxlength="24" placeholder="Ej. Banco, Ana"></div>
+    <div class="seg" id="dTipo" style="margin-bottom:12px">
+      <button data-dt="monto">Un solo monto</button><button data-dt="cuotas">En cuotas</button></div>
+    <div id="dMonto">
+      <div class="inline2 inl-eq">
+        <div class="field"><label>Cuánto debes</label>
+          <input class="note" id="dTotal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="200"></div>
+        <div class="field"><label>Fecha límite (si tiene)</label>
+          <input class="note" id="dFecha" type="date"></div>
+      </div>
+    </div>
+    <div id="dCuotas">
+      <div class="inline2 inl-eq">
+        <div class="field"><label>Cuota</label>
+          <input class="note" id="dCuota" type="number" inputmode="decimal" min="0" step="0.01" placeholder="602"></div>
+        <div class="field"><label>N.º de cuotas</label>
+          <input class="note" id="dN" type="number" inputmode="numeric" min="1" step="1" placeholder="6"></div>
+      </div>
+      <div class="inline2 inl-eq">
+        <div class="field"><label>Cuotas ya pagadas</label>
+          <input class="note" id="dPrev" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+        <div class="field"><label>Próxima cuota</label>
+          <input class="note" id="dProx" type="date"></div>
+      </div>
+    </div>
+    <div class="acts">
+      <button class="btn btn--x" data-xd aria-label="Cerrar">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="btn btn--del hide" id="dDel" aria-label="Eliminar deuda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="btn btn--go" id="dSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Hoja: pagar una deuda ============ -->
+<div class="sh" id="shPay" data-open="0">
+  <div class="sh__bd" data-xp></div>
+  <div class="sh__p" role="dialog" aria-label="Pagar deuda">
+    <div class="sh__g" data-xp></div>
+    <div class="sh__t"><span id="pTitle">Pagar</span>
+      <button class="chip" id="pEdit">Editar</button></div>
+    <p id="pSub" style="font-size:13px;color:var(--muted);margin:-6px 4px 0"></p>
+    <div class="amt z" id="pAmt"><span class="c" data-cur>S/</span><span id="pAmtV">0</span></div>
+    <div class="lbl">¿Con qué plata pagas?</div>
+    <div class="chips" id="pSrc" style="padding-bottom:6px"></div>
+    <div style="font-size:12px;color:var(--muted);margin:0 4px 8px" id="pHint"></div>
+    <div class="dchips"><span style="font-size:12px;font-weight:700;color:var(--faint);margin-left:4px">Fecha</span>
+      <input type="date" id="pDate"></div>
+    <div class="pad" id="pPad"></div>
+    <div class="acts">
+      <button class="btn btn--x" data-xp aria-label="Cerrar">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="btn btn--go" id="pSave">Guardar pago</button>
+    </div>
+    <div id="pHist"></div>
   </div>
 </div>
 
@@ -876,6 +968,8 @@ const DEF = () => ({
   payDay:1,     // día de cobro: el "mes" va de ese día al anterior del mes siguiente
   moves:{},     // "2026-11": [{id,from,to,amount}] presupuesto movido entre categorías
   dayDays:{},   // catId: días de la semana en que se gasta (0 = domingo … 6 = sábado); sin dato = todos
+  funds:{},     // catId: {desde:"2026-12", aj:{mes:ajuste}} categorías que son fondos (lo que no se gasta se guarda)
+  debts:[],     // deudas: {id,name,tipo:"cuotas"|"monto",cuota,cuotas,previas,inicio,total,fecha,pagos:[{id,date,amount,method}]}
 });
 
 let S;
@@ -920,7 +1014,7 @@ function proxCobro(){
   const t=new Date(today()+"T00:00:00"), pd=S.payDay||1;
   let c=new Date(t.getFullYear(), t.getMonth(), pd);
   if(c<=t) c=new Date(t.getFullYear(), t.getMonth()+1, pd);
-  return { fecha: diaMes(c), dias: Math.round((c-t)/864e5) };
+  return { fecha: diaMes(c), dias: Math.round((c-t)/864e5), iso: isoOf(c) };
 }
 const rgba = (hex,a)=>{ const h=hex.replace("#",""); return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`; };
 const dark = hex =>{ const h=hex.replace("#",""); const f=.66;
@@ -937,7 +1031,8 @@ let filt = null;           // filtro de categoría en Inicio
 /* ---------- toast ---------- */
 let tT; const toastEl = $("#toast");
 function toast(m){ toastEl.textContent=m; toastEl.classList.add("on");
-  clearTimeout(tT); tT=setTimeout(()=>toastEl.classList.remove("on"),2300); }
+  // los mensajes largos se quedan más tiempo para alcanzar a leerlos
+  clearTimeout(tT); tT=setTimeout(()=>toastEl.classList.remove("on"),Math.max(2300,m.length*55)); }
 
 /* ---------- presupuestos: se copian del mes anterior ---------- */
 function ensureBudget(k){
@@ -963,8 +1058,9 @@ const isTr     = t => t.type==="traspaso";
 const trOutMet = (k,m)=> sum(txOf(k).filter(t=>isTr(t)&&t.from===m));
 const trInMet  = (k,m)=> sum(txOf(k).filter(t=>isTr(t)&&t.to===m));
 // saldo disponible = inicial + ingresos - gastos + traspasos recibidos - traspasos enviados
+//                    - pagos de deudas hechos con ese método
 const availMet = (k,m)=> iniMet(k,m) + incMet(k,m) - spentMet(k,m)
-                         + trInMet(k,m) - trOutMet(k,m);
+                         + trInMet(k,m) - trOutMet(k,m) - pagoMet(k,m);
 const declOf = (k,m) => (S.balances[k]||{})[m];       // undefined si no se declaró
 const conDecl = () => Object.keys(S.balances).filter(k=>Object.keys(S.balances[k]).length);
 function primerMes(){                                 // primer mes con movimientos o saldo declarado
@@ -975,12 +1071,14 @@ function primerMes(){                                 // primer mes con movimien
 /* lo que quedó en el método al terminar el mes anterior, en céntimos exactos. null si antes
    no hay datos o si el mes anterior se cerró: lo que sobró se fue a otro lado (ahorros) */
 const vieneDe = (k,m) => { const p=prevM(k), pm=primerMes();
-  return pm && p>=pm && !S.closed[p] ? Math.round(availMet(p,m)*100)/100 : null; };
+  // la cuenta aparte de los fondos siempre pasa al mes siguiente, aunque el mes se haya cerrado
+  return pm && p>=pm && (!S.closed[p] || esAparte(m)) ? Math.round(availMet(p,m)*100)/100 : null; };
 // cerrar un mes: se guarda su resultado y lo que sobró ya no pasa al mes siguiente
 function cerrarMes(k){
-  const sob = hayPlata(k) ? dispTotal(k) : null;
+  const sob = hayPlata(k) ? dispTotal(k) : null, fe=fondosEstado(k);
   if(!confirm(`¿Cerrar ${mName(k)}?\n\n`
     + (sob!==null ? `Lo que te sobró (${S.currency} ${fmt(sob)}) no pasa a ${mName(nextM(k))}: cuenta como que se fue a tus ahorros u otro lado.\n\n` : "")
+    + (fe.fs.length ? `Tus fondos no se tocan: lo guardado (${S.currency} ${fmt(fe.deben)}) sigue en ${mName(nextM(k))}.\n\n` : "")
     + "Puedes reabrirlo cuando quieras.")) return false;
   S.closed[k]={ts:Date.now(), bud:budTotal(k), spent:spentM(k), sobrante:sob};
   save(); renderAll(); return true;
@@ -1013,6 +1111,71 @@ function costoDia(k,c){
   return { avg: fijo||sp/n, fijo: fijo>0 };
 }
 const diasIds = () => DIAS_CATS.filter(id=>S.catsE.some(c=>c.id===id));
+
+/* ---------- fondos apartados ----------
+   Una categoría marcada como fondo no se "gasta" cada mes: lo que pones en Plan es tu aporte y lo
+   que no gastas se guarda para los meses siguientes. Esa plata vive en una cuenta aparte (método
+   con aparte:true), que no cuenta como plata del día a día y no se corta al cerrar el mes */
+const esAparte = id => !!(S.methods.find(m=>m.id===id)||{}).aparte;
+const metDia   = () => S.methods.filter(m=>!m.aparte);          // métodos para el día a día
+const fondoEn  = (k,c) => { const f=S.funds[c];
+  return !!f && k>=f.desde && !DIAS_CATS.includes(c) && S.catsE.some(x=>x.id===c); };
+const fondosDe = k => S.catsE.filter(c=>fondoEn(k,c.id));
+/* guardado en el fondo al final del mes k (hoy, si es el mes actual) = lo que quedó del mes
+   anterior + aporte del mes − lo gastado (+ correcciones). Si un mes se gastó más de lo guardado,
+   ese exceso salió de otra plata y el mes siguiente empieza en 0 */
+function fondoSaldo(k,c){
+  if(!fondoEn(k,c)) return 0;
+  const key="fs|"+k+"|"+c; if(memo[key]!==undefined) return memo[key];
+  const f=S.funds[c], prev = k===f.desde ? 0 : Math.max(0, fondoSaldo(prevM(k),c));
+  return memo[key] = Math.round((prev + limOf(k,c) - spentCat(k,c) + ((f.aj||{})[k]||0))*100)/100;
+}
+// lo que te pasaste: en un fondo, lo gastado por encima de lo guardado; en las demás, por encima del presupuesto
+const excCat = (k,c) => fondoEn(k,c) ? Math.max(0,-fondoSaldo(k,c))
+  : limOf(k,c)>0 ? Math.max(0, spentCat(k,c)-limOf(k,c)) : 0;
+// aporte del mes a los fondos: sale del presupuesto como si fuera gasto
+const aporteFondos = k => fondosDe(k).reduce((s,c)=>s+Math.max(0,limOf(k,c.id)),0);
+/* lo usado del presupuesto en el mes: lo gastado, pero en los fondos cuenta su aporte
+   (lo que se aparta) más lo que se pasó de lo guardado */
+const gastoPres = k => spentM(k) + fondosDe(k).reduce((s,c)=>
+  s - spentCat(k,c.id) + Math.max(0,limOf(k,c.id)) + excCat(k,c.id), 0);
+/* la cuenta aparte frente a lo que deberían tener los fondos.
+   falta = lo que aún hay que apartar · sobra = hay de más (ej. pagaste algo de un fondo con Yape)
+   reserva = lo que se descuenta de la plata del día a día mientras no lo apartes (como mucho, el aporte del mes) */
+function fondosEstado(k){
+  const key="fe|"+k; if(memo[key]) return memo[key];
+  const fs=fondosDe(k), aps=S.methods.filter(m=>m.aparte);
+  const deben  = Math.round(fs.reduce((s,c)=>s+Math.max(0,fondoSaldo(k,c.id)),0)*100)/100;
+  const cuenta = Math.round(aps.reduce((s,m)=>s+availMet(k,m.id),0)*100)/100;
+  const dif = Math.round((cuenta-deben)*100)/100;
+  return memo[key] = { fs, aps, deben, cuenta, falta:Math.max(0,-dif), sobra:Math.max(0,dif),
+                       reserva:Math.min(Math.max(0,-dif), aporteFondos(k)) };
+}
+
+/* ---------- deudas ----------
+   "cuotas": cuota × cuotas; previas = cuotas pagadas antes de anotarla; inicio = fecha de la cuota 1.
+   "monto": un total, con fecha límite opcional. Un pago con método (Yape, Efectivo…) sale de la
+   plata del día a día; sin método ("plata aparte"), del resto del sueldo o del ahorro */
+const totalDeuda  = d => d.tipo==="cuotas" ? d.cuota*d.cuotas : d.total;
+const pagadoDeuda = d => sum(d.pagos) + (d.tipo==="cuotas" ? (d.previas||0)*d.cuota : 0);
+const faltaDeuda  = d => Math.max(0, Math.round((totalDeuda(d)-pagadoDeuda(d))*100)/100);
+const cuotasPag   = d => Math.min(d.cuotas, Math.floor((pagadoDeuda(d)+0.005)/d.cuota));
+// misma fecha n meses después (o antes); si el mes es más corto, su último día
+const sumaMeses = (iso,n) => { const [y,m,dd]=iso.split("-").map(Number);
+  return isoOf(new Date(y, m-1+n, Math.min(dd, new Date(y, m+n, 0).getDate()))); };
+// lo próximo que vence: fecha, monto y n.º de cuota. null si ya se pagó o no tiene fecha
+function vence(d){
+  const f=faltaDeuda(d); if(f<=0.004) return null;
+  if(d.tipo==="cuotas"){ const n=cuotasPag(d), parcial=Math.max(0,pagadoDeuda(d)-n*d.cuota);
+    return { fecha:sumaMeses(d.inicio,n), monto:Math.min(f, Math.round((d.cuota-parcial)*100)/100), n:n+1 }; }
+  return d.fecha ? { fecha:d.fecha, monto:f } : null;
+}
+const diasA = iso => Math.round((new Date(iso+"T00:00:00")-hoyD())/864e5);
+function cuandoTxt(iso){ const n=diasA(iso), f=diaMes(new Date(iso+"T00:00:00"));
+  return n<0 ? `venció el ${f} (hace ${-n} ${-n===1?"día":"días"})` : n===0 ? "vence hoy"
+       : n===1 ? "vence mañana" : `vence el ${f} (en ${n} días)`; }
+// pagos de deudas hechos con un método del día a día, en el mes k
+const pagoMet = (k,m) => S.debts.reduce((s,d)=>s+sum(d.pagos.filter(p=>p.method===m && mk(p.date)===k)),0);
 /* se sabe cuánta plata hay desde el primer mes con saldo declarado o ingresos
    (los meses siguientes la arrastran); antes de eso, no */
 function hayPlata(k){
@@ -1020,7 +1183,8 @@ function hayPlata(k){
     memo.plata = ks[0] || null; }
   return !!memo.plata && k>=memo.plata;
 }
-const dispTotal = k => S.methods.reduce((s,m)=>s+availMet(k,m.id),0);
+// plata para el día a día: la de la cuenta aparte de los fondos no cuenta
+const dispTotal = k => metDia().reduce((s,m)=>s+availMet(k,m.id),0);
 // si lo que queda del presupuesto es más que la plata que de verdad hay, devuelve esa plata
 const soloTienes = (k,resta) => { if(!hayPlata(k)) return null;
   const d=dispTotal(k); return d<resta-0.004 ? Math.max(0,d) : null; };
@@ -1031,11 +1195,12 @@ const soloTienes = (k,resta) => { if(!hayPlata(k)) return null;
 function plataDia(k){
   const costo = diasIds().reduce((s,id)=>s+((costoDia(k,id)||{}).avg||0),0);
   if(!hayPlata(k) || !(costo>0)) return null;
-  const disp=dispTotal(k);
-  const reservado = S.catsE.filter(c=>!DIAS_CATS.includes(c.id))
-    .reduce((s,c)=>s+Math.max(0,limOf(k,c.id)-spentCat(k,c.id)),0);
+  const disp=dispTotal(k), fondos=fondosEstado(k).reserva;
+  // los fondos no reservan lo que les queda: su plata va aparte. Solo se reserva lo que falta apartar
+  const reservado = S.catsE.filter(c=>!DIAS_CATS.includes(c.id) && !fondoEn(k,c.id))
+    .reduce((s,c)=>s+Math.max(0,limOf(k,c.id)-spentCat(k,c.id)),0) + fondos;
   const libre = disp-reservado;
-  return { disp, reservado, libre, costo, dias: Math.max(0,Math.floor(libre/costo+1e-9)) };
+  return { disp, reservado, fondos, libre, costo, dias: Math.max(0,Math.floor(libre/costo+1e-9)) };
 }
 /* días de una categoría: lo que da su presupuesto, pero nunca más de lo que da la plata libre.
    porSaldo = el saldo real es lo que limita (te pasaste en otra cosa o no te queda plata) */
@@ -1088,11 +1253,14 @@ const porQue = d => d.porSaldo ? "por tu saldo" : d.diasSaldo!==null && d.diasPr
 /* de dónde sale la plata del día a día: saldo de cada método − lo reservado.
    arr = el saldo viene del mes anterior sin que se haya confirmado este mes */
 function plataDetalle(k,pl){
-  const ms = S.methods.map(m=>({m, v:availMet(k,m.id), arr: declOf(k,m.id)===undefined && !!vieneDe(k,m.id)}))
+  const ms = metDia().map(m=>({m, v:availMet(k,m.id), arr: declOf(k,m.id)===undefined && !!vieneDe(k,m.id)}))
                       .filter(x=>Math.abs(x.v)>0.004);
   const partes = ms.map(x=>`${esc(x.m.name)} ${fmt(x.v)}${x.arr?"*":""}`).join(" + ");
+  const paraQue = pl.fondos>0.004 ? (pl.reservado-pl.fondos>0.004 ? "otras categorías y lo que falta apartar a tus fondos"
+                                                                  : "lo que falta apartar a tus fondos")
+                                  : "otras categorías";
   return { txt: `Para el día a día: ${S.currency} ${fmt(Math.max(0,pl.libre))}`
-             + (partes ? ` (${partes}${pl.reservado>0?` − ${fmt(pl.reservado)} reservado para otras categorías`:""})` : ""),
+             + (partes ? ` (${partes}${pl.reservado>0.004?` − ${fmt(pl.reservado)} reservado para ${paraQue}`:""})` : ""),
            sinConfirmar: ms.filter(x=>x.arr).map(x=>esc(x.m.name)) };
 }
 const diasTxt = d => d.dias===null ? "" :
@@ -1158,7 +1326,7 @@ function makePad(mountSel, amtSel, valSel, onChange){
 /* =========================================================
    HOJA: NUEVO / EDITAR MOVIMIENTO
    ========================================================= */
-let txType="gasto", txCat=null, txMet=S.methods[0].id, txDate=today(), txEdit=null;
+let txType="gasto", txCat=null, txMet=(metDia()[0]||S.methods[0]).id, txDate=today(), txEdit=null;
 let txAdd=null;   // ingreso: categoría de gasto cuyo presupuesto sube con este monto
 const otherMet = id => (S.methods.find(m=>m.id!==id) || S.methods[0]).id;
 let trFrom=S.methods[0].id, trTo=otherMet(S.methods[0].id);
@@ -1227,15 +1395,23 @@ function hintTx(){
   }
   if(txType==="gasto"){
     const lim = limOf(k,txCat), sp = spentCat(k,txCat);
-    const c = findIn(S.catsE,txCat);
+    const c = findIn(S.catsE,txCat), met = metOf(txMet);
+    if(fondoEn(k,txCat)){
+      const F=fondoSaldo(k,txCat), ap=S.methods.find(m=>m.aparte);
+      el.textContent = (F>=0 ? `Fondo de ${c.name}: tienes ${S.currency} ${fmt(F)} guardados`
+                             : `Fondo de ${c.name}: ya te pasaste ${S.currency} ${fmt(-F)} de lo guardado`)
+        + (ap && !met.aparte ? ` · si lo pagas con esa plata, elige ${ap.name}` : "");
+      return;
+    }
     const dd = DIAS_CATS.includes(txCat) && diasCat(k,txCat);
     const resta = Math.max(0,lim-sp), solo = soloTienes(k,resta);
-    el.textContent = lim>0
+    el.textContent = (lim>0
       ? (sp>lim ? `${c.name}: ya te pasaste ${S.currency} ${fmt(sp-lim)} de los ${S.currency} ${fmt(lim)} de este mes`
                 : `${c.name}: quedan ${S.currency} ${fmt(resta)} de ${S.currency} ${fmt(lim)} este mes`)
         + (dd && diasTxt(dd) ? ` · ${diasFecha(k,txCat,dd)}${porQue(dd)?" "+porQue(dd):""}`
            : solo!==null ? ` · pero solo tienes ${S.currency} ${fmt(solo)}` : "")
-      : `Saldo en ${metOf(txMet).name}: ${S.currency} ${fmt(availMet(k,txMet))}`;
+      : `Saldo en ${met.name}: ${S.currency} ${fmt(availMet(k,txMet))}`)
+      + (met.aparte ? ` · ojo: ${met.name} es solo para tus fondos` : "");
   } else {
     const dest = txAdd && S.catsE.find(c=>c.id===txAdd);
     el.textContent = `Saldo en ${metOf(txMet).name}: ${S.currency} ${fmt(availMet(k,txMet))}`
@@ -1243,7 +1419,7 @@ function hintTx(){
   }
 }
 function resetTx(){
-  txEdit=null; txType="gasto"; txCat=null; txMet=S.methods[0].id; txDate=today(); txAdd=null;
+  txEdit=null; txType="gasto"; txCat=null; txMet=(metDia()[0]||S.methods[0]).id; txDate=today(); txAdd=null;
   trFrom=S.methods[0].id; trTo=otherMet(S.methods[0].id);
   txPad.set(0); $("#txNote").value=""; paintTx();
 }
@@ -1256,6 +1432,12 @@ function openTx(edit){
     txPad.set(edit.amount); $("#txNote").value = edit.note||"";
   }
   paintTx(); go("new");
+}
+// abre Registrar con un traspaso ya armado (ej. apartar la plata de tus fondos)
+function abrirTraspaso(from,to,monto,nota){
+  resetTx(); txType="traspaso"; trFrom=from; trTo=to;
+  txPad.set(Math.round(monto*100)/100); $("#txNote").value=nota||"";
+  go("new");
 }
 $("#txCancel").onclick = ()=>{ resetTx(); toast("Edición cancelada"); };
 $("#txSwap").onclick = ()=>{ const a=trFrom; trFrom=trTo; trTo=a; paintTx(); };
@@ -1270,7 +1452,7 @@ $("#txSave").onclick = ()=>{
   const nota = $("#txNote").value.trim();
   // para preguntar de dónde sale si este gasto te pasa (más) del presupuesto
   const kG=mk(txDate), cG=txCat, esGasto=txType==="gasto";
-  const excAntes = esGasto ? spentCat(kG,cG)-limOf(kG,cG) : 0;
+  const excAntes = esGasto ? excCat(kG,cG) : 0;
 
   if(txType==="traspaso"){
     if(trFrom===trTo){ toast("Elige dos métodos distintos"); return; }
@@ -1299,7 +1481,7 @@ $("#txSave").onclick = ()=>{
   const wasEdit = !!txEdit;
   save(); VM = mk(txDate); resetTx(); renderAll();
   if(wasEdit) go("home");
-  if(esGasto && limOf(kG,cG)>0 && spentCat(kG,cG)-limOf(kG,cG) > Math.max(0,excAntes)+0.004) cubrir(kG,cG);
+  if(esGasto && excCat(kG,cG) > excAntes+0.004) cubrir(kG,cG);
 };
 $("#txDel").onclick = ()=>{
   if(!txEdit) return;
@@ -1346,8 +1528,8 @@ function renderHome(){
   const bal=$("#hBal"); bal.textContent=(b<0?"-":"")+fmt(Math.abs(b));
   bal.className="mini__v "+(b<0?"neg":"pos");
 
-  // saldos por método
-  $("#balRow").innerHTML = S.methods.map(m=>{
+  // saldos por método (la cuenta aparte de los fondos va en «Tus fondos»)
+  $("#balRow").innerHTML = metDia().map(m=>{
     const av=availMet(VM,m.id), dec=declOf(VM,m.id), vi=vieneDe(VM,m.id);
     return `<button class="mcard" data-bal="${m.id}">
       <div class="mcard__h"><span class="mcard__i" style="background:${rgba(m.color,.18)}">${m.icon}</span>${esc(m.name)}</div>
@@ -1358,18 +1540,20 @@ function renderHome(){
   }).join("");
   $("#balRow").onclick = e=>{ const b=e.target.closest("[data-bal]"); if(!b) return;
     pedirSaldo(metOf(b.dataset.bal)); };
+  renderFondos();
 
-  // presupuesto total
-  const bt=budTotal(VM);
+  // presupuesto total (en los fondos cuenta lo que se aparta, no lo que se gasta de lo guardado)
+  const bt=budTotal(VM), gp=gastoPres(VM), apF=aporteFondos(VM);
   if(bt>0){
     $("#budBlock").classList.remove("hide");
-    $("#bpSpent").textContent=`${S.currency} ${fmt(g)}`;
+    $("#bpSpent").textContent=`${S.currency} ${fmt(gp)}`;
     $("#bpTotal").textContent=`de ${S.currency} ${fmt(bt)}`;
-    const p=Math.min(100,g/bt*100), f=$("#bpFill");
-    f.style.width=p+"%"; f.className = g>bt?"over":(p>=80?"warn":"");
-    $("#bpLeft").textContent = g<=bt
-      ? `Te quedan ${S.currency} ${fmt(bt-g)} del presupuesto`
-      : `Te pasaste ${S.currency} ${fmt(g-bt)} del presupuesto`;
+    const p=Math.min(100,gp/bt*100), f=$("#bpFill");
+    f.style.width=p+"%"; f.className = gp>bt?"over":(p>=80?"warn":"");
+    $("#bpLeft").textContent = (gp<=bt
+      ? `Te quedan ${S.currency} ${fmt(bt-gp)} del presupuesto`
+      : `Te pasaste ${S.currency} ${fmt(gp-bt)} del presupuesto`)
+      + (apF>0.004 ? ` (ya cuenta los ${S.currency} ${fmt(apF)} que van a tus fondos)` : "");
     const dl = diasIds().map(id=>({c:findIn(S.catsE,id), d:diasCat(VM,id)})).filter(x=>x.d&&diasTxt(x.d));
     const pl = dl.length && plataDia(VM), pd = pl && plataDetalle(VM,pl);
     $("#bpDays").innerHTML = dl.map(({c,d})=>
@@ -1388,13 +1572,13 @@ function renderHome(){
     if(cp) cp.onclick=()=>{ const p=prevM(VM);
       if(cerrarMes(p)) toast(`${cap(MES[+p.slice(5)-1])} cerrado: su sobrante ya no se suma`); };
     // categorías excedidas: ese exceso sale del resto de la plata
-    const exc = S.catsE.map(c=>({c, d:spentCat(VM,c.id)-limOf(VM,c.id)})).filter(x=>limOf(VM,x.c.id)>0 && x.d>0.004)
+    const exc = S.catsE.map(c=>({c, d:excCat(VM,c.id)})).filter(x=>x.d>0.004)
                      .sort((a,b)=>b.d-a.d);
     const ob=$("#bpOver");
     ob.classList.toggle("hide", !exc.length);
     const totExc = exc.reduce((s,x)=>s+x.d,0), nd = dl.length && diasDe(VM,totExc);
     ob.innerHTML = exc.map(({c,d})=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
-        <span>⚠️ Te pasaste ${S.currency} ${fmt(d)} en ${esc(c.name)}</span>
+        <span>⚠️ Te pasaste ${S.currency} ${fmt(d)} en ${esc(c.name)}${fondoEn(VM,c.id)?" (más de lo guardado en el fondo)":""}</span>
         <button class="chip" data-cover="${c.id}" style="padding:4px 11px;font-size:12px">Cubrir</button></div>`).join("")
       + (exc.length ? `<div style="font-weight:400;margin-top:3px">Si no lo cubres, sale de tu plata libre${
           nd ? `: te quita unos ${nd} ${nd===1?"día":"días"} de ${nombresDias()}` : ""}. Toca «Cubrir» para sacarlo de otra categoría.</div>` : "");
@@ -1420,6 +1604,9 @@ function renderHome(){
   let list = txOf(VM);
   if(filt==="__tr__"){ list=list.filter(isTr); }
   else if(filt){ const [id,ty]=filt.split("|"); list=list.filter(t=>t.cat===id&&t.type===ty); }
+  // pagos de deudas hechos con plata del día a día: se ven en la lista (sin filtro)
+  if(!filt) list = list.concat(S.debts.flatMap(d=>d.pagos.filter(p=>p.method && mk(p.date)===VM)
+    .map(p=>({id:"pd_"+p.id, type:"pagodeuda", amount:p.amount, date:p.date, ts:0, method:p.method, debt:d}))));
   list.sort((a,b)=> b.date.localeCompare(a.date) || b.ts-a.ts);
   const wrap=$("#txList"), emp=$("#txEmpty");
   if(!list.length){ wrap.innerHTML=""; emp.classList.remove("hide");
@@ -1428,7 +1615,7 @@ function renderHome(){
   emp.classList.add("hide");
   const gr={}; list.forEach(t=>(gr[t.date] ||= []).push(t));
   wrap.innerHTML = Object.keys(gr).map(d=>{
-    const dg = gr[d].filter(t=>t.type==="gasto").reduce((s,t)=>s+t.amount,0);
+    const dg = gr[d].filter(t=>t.type==="gasto"||t.type==="pagodeuda").reduce((s,t)=>s+t.amount,0);
     const di = gr[d].filter(t=>t.type==="ingreso").reduce((s,t)=>s+t.amount,0);
     const dt = gr[d].filter(isTr).reduce((s,t)=>s+t.amount,0);
     const tot = [dg?`-${S.currency} ${fmt(dg)}`:"", di?`+${S.currency} ${fmt(di)}`:"",
@@ -1436,7 +1623,9 @@ function renderHome(){
     return `<div class="day"><div class="day__t"><span>${dayLbl(d)}</span><span>${tot}</span></div>
       <div class="day__box">${gr[d].map(rowTx).join("")}</div></div>`;
   }).join("");
-  wrap.onclick = e=>{ const b=e.target.closest("[data-tx]"); if(!b) return;
+  wrap.onclick = e=>{
+    const pd=e.target.closest("[data-pd]"); if(pd) return openPago(S.debts.find(d=>d.id===pd.dataset.pd));
+    const b=e.target.closest("[data-tx]"); if(!b) return;
     const t=S.txs.find(x=>x.id===b.dataset.tx); if(t) openTx(t); };
 }
 /* en el mes actual: cuántos días faltan para el cobro y si la plata libre alcanza hasta ese día */
@@ -1456,7 +1645,64 @@ function cobroTxt(dl){
       ? `<div style="color:var(--coral-dk)">Tu presupuesto no llega hasta ${hasta}: ${corto.map(x=>`${esc(x.c.name.toLowerCase())} ${diasFecha(VM,x.c.id,x.d)}`).join("; ")}</div>`
       : `<div>✓ Te alcanza hasta ${hasta}</div>`);
 }
+/* Inicio: cuánto hay guardado en cada fondo y si la cuenta aparte tiene lo que debe tener */
+function renderFondos(){
+  const fe=fondosEstado(VM), sec=$("#fundSec"), box=$("#fundBox");
+  sec.classList.toggle("hide", !fe.fs.length);
+  if(!fe.fs.length){ box.innerHTML=""; return; }
+  const hoy=VM===mk(today()), ap=fe.aps[0];
+  // de dónde se aparta: el método del día a día con más plata
+  const dia=metDia().slice().sort((a,b)=>availMet(VM,b.id)-availMet(VM,a.id))[0];
+  const filas = fe.fs.map(c=>{ const F=fondoSaldo(VM,c.id), sp=spentCat(VM,c.id), lim=limOf(VM,c.id);
+    return `<button class="row" data-fund="${c.id}">
+      <span class="dot" style="width:34px;height:34px;border-radius:11px;font-size:16px;background:${rgba(c.color,.16)}">${c.icon}</span>
+      <span class="row__b"><span class="row__t"><span>${esc(c.name)}</span>
+          <span class="row__v" style="color:${F<0?"var(--coral-dk)":"var(--ink)"}">${S.currency} ${fmt(Math.max(0,F))}</span></span>
+        <span class="row__s"><span>${lim>0?`+${fmt(lim)} este mes`:"Sin aporte este mes"}${sp>0?` · gastaste ${fmt(sp)}`:""}</span>
+          ${F<0?`<span style="color:var(--coral-dk)">te pasaste ${fmt(-F)}</span>`:"<span>guardado</span>"}</span></span></button>`; }).join("");
+  const nomAp = ap ? (fe.aps.length>1 ? "tus cuentas aparte" : ap.name) : "";
+  const cuenta = ap ? `<button class="row" data-acc="${ap.id}">
+      <span class="dot" style="width:34px;height:34px;border-radius:11px;font-size:16px;background:${rgba(ap.color,.16)}">${ap.icon}</span>
+      <span class="row__b"><span class="row__t"><span>En ${esc(nomAp)}</span>
+          <span class="row__v" style="color:${fe.cuenta<0?"var(--coral-dk)":"var(--ink)"}">${S.currency} ${fmt(fe.cuenta)}</span></span>
+        <span class="row__s"><span>Debería tener ${S.currency} ${fmt(fe.deben)}</span>
+          <span>${declOf(VM,ap.id)!==undefined?"✓ confirmado":"toca para confirmar"}</span></span></span></button>` : "";
+  const estado = !ap
+    ? `<div style="color:var(--muted);font-weight:400">Para que esta plata exista aparte, marca un método como «Cuenta aparte» en Ajustes → Métodos de pago.</div>`
+    : fe.falta>0.004
+    ? `<div style="color:var(--coral-dk)">Te falta apartar ${S.currency} ${fmt(fe.falta)} a ${esc(nomAp)}. Mientras no lo hagas, se descuenta de tu plata del día a día.</div>`
+      + (hoy && dia ? `<button class="chip" data-apartar style="display:inline-flex;margin-top:7px">Apartar ${S.currency} ${fmt(fe.falta)} desde ${esc(dia.name)}</button>` : "")
+    : fe.sobra>0.004
+    ? `<div style="color:var(--ink)">${esc(nomAp)} tiene ${S.currency} ${fmt(fe.sobra)} de más: pagaste algo de un fondo con otra plata. Devuélvelo a tu día a día.</div>`
+      + (hoy && dia ? `<button class="chip" data-devolver style="display:inline-flex;margin-top:7px">Pasar ${S.currency} ${fmt(fe.sobra)} a ${esc(dia.name)}</button>` : "")
+    : `<div style="color:var(--accent-dk)">✓ Todo apartado: esta plata es solo para esto.</div>`;
+  box.innerHTML = filas + cuenta + `<div style="padding:11px 14px 13px;font-size:12.5px;font-weight:600">${estado}</div>`;
+  box.onclick = e=>{
+    if(e.target.closest("[data-apartar]")) return abrirTraspaso(dia.id, ap.id, fe.falta, "Apartar a mis fondos");
+    if(e.target.closest("[data-devolver]")) return abrirTraspaso(ap.id, dia.id, fe.sobra, "Devolver de mis fondos");
+    const a=e.target.closest("[data-acc]"); if(a) return pedirSaldo(metOf(a.dataset.acc));
+    const f=e.target.closest("[data-fund]"); if(!f) return;
+    const c=findIn(S.catsE,f.dataset.fund), F=fondoSaldo(VM,c.id);
+    askAmount(`Fondo de ${c.name}`, "¿Cuánto tienes guardado para esto? Corrígelo si no coincide", Math.max(0,F), v=>{
+      const aj=(S.funds[c.id].aj ||= {});
+      aj[VM]=Math.round(((aj[VM]||0)+v-F)*100)/100;
+      if(Math.abs(aj[VM])<0.005) delete aj[VM];
+      // si con eso la cuenta aparte queda corta, puede que solo falte confirmar cuánto hay en ella
+      setTimeout(()=>{ const e=fondosEstado(VM);
+        if(e.falta>0.004 && ap) toast(`Si esa plata ya está en ${ap.name}, toca «En ${ap.name}» y pon cuánto hay`); },0); });
+  };
+}
 function rowTx(t){
+  if(t.type==="pagodeuda"){
+    const m=metOf(t.method);
+    return `<button class="tx" data-pd="${t.debt.id}">
+      <span class="tx__i" style="background:${rgba("#6b7a74",.15)}">${t.debt.tipo==="cuotas"?"🏦":"🤝"}
+        <b style="background:${rgba(m.color,.9)}" title="${esc(m.name)}">${m.icon}</b></span>
+      <span class="tx__b"><span class="tx__c">Pago de deuda</span>
+        <span class="tx__n">${esc(t.debt.name)} · ${esc(m.name)}</span></span>
+      <span class="tx__a" style="color:var(--ink)">−${S.currency} ${fmt(t.amount)}</span>
+    </button>`;
+  }
   if(isTr(t)){
     const a=metOf(t.from), b=metOf(t.to);
     return `<button class="tx" data-tx="${t.id}">
@@ -1500,7 +1746,8 @@ function renderPlan(){
         <span class="row__t"><span>${esc(m.name)}</span>
           <span class="row__v" style="color:${av<0?"var(--coral-dk)":"var(--ink)"}">${S.currency} ${fmt(av)}</span></span>
         <span class="row__s">
-          <span style="white-space:nowrap">${dec!==undefined ? "✓ Confirmado"
+          <span style="white-space:nowrap">${m.aparte ? `<span style="color:var(--violet)">Cuenta aparte · fondos${dec!==undefined?" ✓":""}</span>`
+            : dec!==undefined ? "✓ Confirmado"
             : vi ? `<span style="color:var(--coral-dk)">Viene de ${MES3[+prevM(VM).slice(5)-1]}: ${fmt(vi)} · confirmar</span>`
             : '<span class="row__set">Declarar saldo</span>'}</span>
           <span>${entr?"+"+fmt(entr)+"  ":""}${usado?"−"+fmt(usado)+"  ":""}${trTxt}</span></span>
@@ -1518,19 +1765,24 @@ function renderPlan(){
       ms.filter(m=>m.to===c.id).forEach(m=>partes.push(`+${fmt(m.amount)} de ${esc(findIn(S.catsE,m.from).name)}`));
       ms.filter(m=>m.from===c.id).forEach(m=>partes.push(`−${fmt(m.amount)} a ${esc(findIn(S.catsE,m.to).name)}`));
       return partes.length ? `<span class="row__s"><span>Pusiste ${fmt(base)} · ${partes.join(" · ")}</span></span>` : ""; })();
-    const p = lim>0 ? Math.min(100,sp/lim*100) : 0;
-    const cls = lim>0 ? (sp>lim?"over":(p>=80?"warn":"")) : "";
+    // fondo: la barra compara lo gastado con lo que había guardado + el aporte del mes
+    const fondo=fondoEn(VM,c.id), F=fondo?fondoSaldo(VM,c.id):0, hay=F+sp;
+    const p = fondo ? (hay>0 ? Math.min(100,sp/hay*100) : 0) : lim>0 ? Math.min(100,sp/lim*100) : 0;
+    const cls = fondo ? (F<0?"over":(p>=80?"warn":"")) : lim>0 ? (sp>lim?"over":(p>=80?"warn":"")) : "";
     return `<button class="row" data-bud="${c.id}">
       <span class="dot" style="width:34px;height:34px;border-radius:11px;font-size:16px;background:${rgba(c.color,.16)}">${c.icon}</span>
       <span class="row__b">
-        <span class="row__t"><span>${esc(c.name)}</span>
+        <span class="row__t"><span>${esc(c.name)}${fondo?' <span style="font-weight:500;font-size:12px;color:var(--muted)">· fondo</span>':""}</span>
           <span class="row__v">${lim>0?S.currency+" "+fmt(lim):'<span class="row__set">Definir</span>'}</span></span>
-        ${lim>0?`<span class="bar bar--sm"><span class="${cls}" style="width:${p}%"></span></span>
+        ${fondo?`<span class="bar bar--sm"><span class="${cls}" style="width:${p}%"></span></span>
+        <span class="row__s"><span>Gastado ${S.currency} ${fmt(sp)}</span>
+          <span style="white-space:nowrap;color:${F<0?"var(--coral-dk)":"var(--accent-dk)"}">${F<0?"excedido "+fmt(-F):"guardado "+fmt(F)}</span></span>`
+        : lim>0?`<span class="bar bar--sm"><span class="${cls}" style="width:${p}%"></span></span>
         <span class="row__s"><span>Gastado ${S.currency} ${fmt(sp)}</span>
           <span style="color:${sp>lim?"var(--coral-dk)":"var(--muted)"}">${sp>lim?"excedido "+fmt(sp-lim):"quedan "+fmt(lim-sp)}</span></span>`
         :`<span class="row__s"><span>Gastado ${S.currency} ${fmt(sp)}</span></span>`}
         ${ajustes}
-        ${(()=>{ if(DIAS_CATS.includes(c.id) || !(lim>sp)) return "";
+        ${(()=>{ if(DIAS_CATS.includes(c.id) || fondo || !(lim>sp)) return "";
           const solo=soloTienes(VM,lim-sp); if(solo===null) return "";
           return `<span class="row__s"><span style="color:var(--coral-dk)">Pero solo tienes ${S.currency} ${fmt(solo)} en total</span></span>`; })()}
         ${(()=>{ const d=DIAS_CATS.includes(c.id)&&diasCat(VM,c.id); if(!d) return "";
@@ -1559,7 +1811,9 @@ function renderPlan(){
     const b=e.target.closest("[data-bud]"); if(!b) return;
     const c=findIn(S.catsE,b.dataset.bud);
     const conAjustes = Math.abs(limOf(VM,c.id)-(bud[c.id]||0))>0.004;
-    askAmount(`Presupuesto: ${c.name}`, conAjustes ? "Lo que pones tú, sin extras ni movimientos" : cap(mName(VM)), bud[c.id]||0,
+    askAmount(fondoEn(VM,c.id) ? `Aporte al fondo: ${c.name}` : `Presupuesto: ${c.name}`,
+      conAjustes ? "Lo que pones tú, sin extras ni movimientos"
+        : fondoEn(VM,c.id) ? `Lo que apartas cada mes desde ${mName(VM)}` : cap(mName(VM)), bud[c.id]||0,
       v=>{ if(v>0) bud[c.id]=v; else delete bud[c.id]; }); };
 }
 /* presupuesto movido entre categorías este mes (al cubrir lo que te pasaste), con deshacer */
@@ -1597,28 +1851,31 @@ function diaRow(c){
 /* ---------- cierre de mes ---------- */
 function renderClose(){
   const box=$("#closeBox"); if(!box) return;
-  const bt=budTotal(VM), sp=spentM(VM), cerrado=S.closed[VM];
+  // en los fondos cuenta lo apartado (y lo que se pasó de lo guardado), no lo gastado de lo guardado
+  const bt=budTotal(VM), sp=gastoPres(VM), cerrado=S.closed[VM], fe=fondosEstado(VM), apF=aporteFondos(VM);
   if(!bt){
     box.innerHTML=`<div style="padding:16px;color:var(--muted);font-size:13.5px">
       Define al menos un presupuesto arriba para poder cerrar el mes.</div>`;
     return;
   }
   const dif=bt-sp, ok=dif>=0;
-  const filas = S.catsE.map(c=>({c,lim:limOf(VM,c.id),sp:spentCat(VM,c.id)}))
-                       .filter(r=>r.lim>0||r.sp>0);
-  const cumplidas = filas.filter(r=>r.lim>0 && r.sp<=r.lim).length;
+  const filas = S.catsE.map(c=>({c,lim:limOf(VM,c.id),sp:spentCat(VM,c.id),fondo:fondoEn(VM,c.id),F:fondoSaldo(VM,c.id)}))
+                       .filter(r=>r.lim>0||r.sp>0||r.fondo);
+  // un fondo se cumple si no gastaste más de lo guardado
+  const cumplidas = filas.filter(r=>r.lim>0 && (r.fondo ? r.F>=0 : r.sp<=r.lim)).length;
   const conLimite = filas.filter(r=>r.lim>0).length;
   // mientras el mes sigue abierto lo que no se gastó "queda"; al cerrarlo, "sobró"
   const quedaTxt = cerrado ? "sobró" : "queda";
-  // lo que en el papel queda en las categorías vs la plata que de verdad hay
-  const papel = filas.reduce((s,r)=>s+(r.lim>0?Math.max(0,r.lim-r.sp):0),0);
+  // lo que en el papel queda en las categorías vs la plata que de verdad hay (los fondos van aparte)
+  const papel = filas.reduce((s,r)=>s+(r.lim>0&&!r.fondo?Math.max(0,r.lim-r.sp):0),0);
   const conPlata = hayPlata(VM), disp = dispTotal(VM);
 
   box.innerHTML=`
     <div class="close__top ${ok?"ok":"bad"}">
       <div class="close__lbl">${cerrado?"Mes cerrado":"Así vas este mes"}</div>
       <div class="close__big">${ok?(cerrado?"Te sobró":"Te quedan"):"Te pasaste"} ${S.currency} ${fmt(Math.abs(dif))}</div>
-      <div class="close__sub">del presupuesto: planeaste ${S.currency} ${fmt(bt)} · gastaste ${S.currency} ${fmt(sp)}</div>
+      <div class="close__sub">del presupuesto: planeaste ${S.currency} ${fmt(bt)} · ${apF>0.004?"usaste":"gastaste"} ${S.currency} ${fmt(sp)}${
+        apF>0.004 ? ` (${S.currency} ${fmt(apF)} van a tus fondos)` : ""}</div>
       <div class="close__sub">Cumpliste ${cumplidas} de ${conLimite} categorías</div>
     </div>
     ${conPlata ? `<div class="row" style="cursor:default">
@@ -1627,9 +1884,17 @@ function renderClose(){
         <span>Plata que de verdad ${cerrado?"te quedó":"te queda"}</span>
         <span class="row__v ${disp<0?"neg":""}">${S.currency} ${fmt(disp)}</span></span>
         ${cerrado ? `<span class="row__s"><span>No pasa a ${mName(nextM(VM))}: se fue a tus ahorros u otro lado.</span></span>` : ""}
+        ${fe.fs.length ? `<span class="row__s"><span>Aparte, en tus fondos: ${S.currency} ${fmt(fe.cuenta)}${cerrado?` (eso sí sigue en ${mName(nextM(VM))})`:""}</span></span>` : ""}
         ${papel>disp+0.004 ? `<span class="row__s"><span style="color:var(--coral-dk)">En el papel tus categorías tienen ${S.currency} ${fmt(papel)} sin gastar, pero solo ${cerrado?"te quedó":"tienes"} ${S.currency} ${fmt(Math.max(0,disp))}: lo que gastaste de más salió de ahí.</span></span>` : ""}
       </span></div>` : ""}
     ${filas.map(r=>{
+      if(r.fondo) return `<div class="row" style="cursor:default">
+        <span class="dot" style="width:30px;height:30px;border-radius:10px;font-size:14px;background:${rgba(r.c.color,.16)}">${r.c.icon}</span>
+        <span class="row__b"><span class="row__t">
+          <span>${esc(r.c.name)} · fondo</span>
+          <span class="row__v ${r.F<0?"neg":"pos"}">${r.F<0?"excedió "+fmt(-r.F):"guardado "+fmt(r.F)}</span></span>
+          <span class="row__s"><span>${S.currency} ${fmt(r.sp)} gastado · aporte ${fmt(r.lim)}</span></span>
+        </span></div>`;
       const sinLim=r.lim===0, bien=!sinLim&&r.sp<=r.lim;
       const d=r.lim-r.sp;
       const dd = DIAS_CATS.includes(r.c.id) && diasCat(VM,r.c.id);
@@ -1650,7 +1915,7 @@ function renderClose(){
              Cerrado el ${new Date(cerrado.ts).toLocaleDateString("es-PE")}.</div>
            <button class="btn btn--x" id="reopenM" style="width:100%;flex:none;height:46px;font-size:15px">Reabrir mes</button>`
         : `<button class="btn btn--go" id="closeM" style="width:100%;height:48px;font-size:16px">Cerrar ${cap(mName(VM))}</button>
-           <div style="font-size:12px;color:var(--muted);margin-top:8px">Al cerrarlo, lo que te sobre no pasa a ${mName(nextM(VM))}: ese mes empieza en 0.</div>`}
+           <div style="font-size:12px;color:var(--muted);margin-top:8px">Al cerrarlo, lo que te sobre no pasa a ${mName(nextM(VM))}: ese mes empieza en 0.${fe.fs.length?" Tus fondos sí siguen.":""}</div>`}
     </div>`;
 
   const cb=$("#closeM");
@@ -1781,6 +2046,14 @@ function openItem(it){
   $("#iSw").onclick = e=>{ const b=e.target.closest("[data-c]"); if(!b) return;
     $$("#iSw button").forEach(x=>x.classList.remove("on")); b.classList.add("on"); };
   $("#iDel").classList.toggle("hide", !it);
+  // categorías de gasto: "es un fondo" (no para comida/pasajes, que se miden en días). Métodos: "cuenta aparte"
+  const esMet = curKey==="methods";
+  $("#iFundBox").classList.toggle("hide", !(esMet || (curKey==="catsE" && !(it && DIAS_CATS.includes(it.id)))));
+  $("#iFundT").textContent = esMet ? "Cuenta aparte para tus fondos" : "Es un fondo";
+  $("#iFundS").textContent = esMet
+    ? "Su plata no cuenta para el día a día y sigue de un mes a otro aunque cierres el mes."
+    : "Lo que no gastes se guarda para los meses siguientes. Su plata va a una cuenta aparte y no se usa para cubrir otras categorías.";
+  $("#iFund").checked = esMet ? !!(it && it.aparte) : !!(it && S.funds[it.id]);
   openSheet(shItem);
 }
 $("#iSave").onclick = ()=>{
@@ -1788,16 +2061,34 @@ $("#iSave").onclick = ()=>{
   if(!name){ toast("Ponle un nombre"); return; }
   const icon=($("#iIcon").value.trim()||"🏷️").slice(0,2);
   const color=($("#iSw .on")||{dataset:{c:PALETTE[0]}}).dataset.c;
-  if(curItem) Object.assign(curItem,{name,icon,color});
-  else S[curKey].push({id:uid(),name,icon,color});
-  save(); closeSheet(shItem); drawList(); renderAll(); toast("Guardado");
+  const fund = !$("#iFundBox").classList.contains("hide") && $("#iFund").checked;
+  if(curKey==="methods" && fund && !metDia().some(m=>m!==curItem)){
+    toast("Deja al menos un método para el día a día"); return; }
+  let it=curItem;
+  if(it) Object.assign(it,{name,icon,color});
+  else { it={id:uid(),name,icon,color}; S[curKey].push(it); }
+  let msg="Guardado";
+  if(curKey==="methods"){ if(fund) it.aparte=true; else delete it.aparte; }
+  if(curKey==="catsE"){
+    if(fund && !S.funds[it.id]){
+      S.funds[it.id]={desde:mk(today())}; msg=`${name} ahora es un fondo`;
+      // su plata necesita una cuenta aparte: si no hay ninguna, se crea
+      if(!S.methods.some(m=>m.aparte)){
+        S.methods.push({id:uid(), name:"Fondos", icon:"🐷", color:"#e05780", aparte:true});
+        msg+=". Creé la cuenta «Fondos» para guardar esa plata"; }
+    }
+    if(!fund && S.funds[it.id]){ delete S.funds[it.id]; msg=`${name} ya no es un fondo`; }
+  }
+  save(); closeSheet(shItem); drawList(); renderAll(); toast(msg);
 };
 $("#iDel").onclick = ()=>{
   if(!curItem) return;
   if(S[curKey].length<=1){ alert("Debe quedar al menos uno."); return; }
+  if(curKey==="methods" && !curItem.aparte && metDia().length<=1){ alert("Debe quedar al menos un método para el día a día."); return; }
   const used = S.txs.filter(t=> curKey==="methods"
                 ? (t.method===curItem.id || t.from===curItem.id || t.to===curItem.id)
-                : (t.cat===curItem.id && t.type===(curKey==="catsI"?"ingreso":"gasto"))).length;
+                : (t.cat===curItem.id && t.type===(curKey==="catsI"?"ingreso":"gasto"))).length
+             + (curKey==="methods" ? S.debts.reduce((n,d)=>n+d.pagos.filter(p=>p.method===curItem.id).length,0) : 0);
   const msg = used ? `Hay ${used} movimiento(s) usando "${curItem.name}".\nPasarán a "${S[curKey].filter(x=>x.id!==curItem.id)[0].name}".\n\n¿Eliminar igual?`
                    : `¿Eliminar "${curItem.name}"?`;
   if(!confirm(msg)) return;
@@ -1812,10 +2103,12 @@ $("#iDel").onclick = ()=>{
     if(curKey==="catsI" && t.type==="ingreso" && t.cat===curItem.id) t.cat=fb;
   });
   if(curKey==="catsE"){ Object.values(S.budgets).forEach(b=>delete b[curItem.id]); delete S.dayCost[curItem.id]; delete S.dayDays[curItem.id];
+    delete S.funds[curItem.id];
     Object.keys(S.moves).forEach(k=>{ S.moves[k]=S.moves[k].filter(m=>m.from!==curItem.id&&m.to!==curItem.id); });
     S.txs.forEach(t=>{ if(t.addTo===curItem.id) delete t.addTo; }); }
   if(curKey==="methods"){
     Object.values(S.balances).forEach(b=>delete b[curItem.id]);
+    S.debts.forEach(d=>d.pagos.forEach(p=>{ if(p.method===curItem.id) p.method=fb; }));
     S.txs = S.txs.filter(t=>!(isTr(t) && t.from===t.to));   // traspasos que quedaron sin sentido
   }
   S[curKey]=rest; save(); closeSheet(shItem); drawList(); renderAll(); toast("Eliminado");
@@ -1830,9 +2123,10 @@ const shCover=$("#shCover");
 const diasDe = (k,monto) => { const pl=plataDia(k); return pl ? Math.max(1,Math.round(monto/pl.costo)) : null; };
 const nombresDias = () => diasIds().map(id=>findIn(S.catsE,id).name.toLowerCase()).join(" y ");
 function cubrir(k,c){
-  const exc = spentCat(k,c)-limOf(k,c); if(!(exc>0.004)) return;
+  const exc = excCat(k,c); if(!(exc>0.004)) return;
   const cat=findIn(S.catsE,c), nd=diasDe(k,exc);
-  const fuentes = S.catsE.filter(x=>x.id!==c).map(x=>({x, r:limOf(k,x.id)-spentCat(k,x.id)})).filter(f=>f.r>0.004);
+  // lo guardado en un fondo solo se usa para su propósito: no se ofrece para cubrir otras
+  const fuentes = S.catsE.filter(x=>x.id!==c && !fondoEn(k,x.id)).map(x=>({x, r:limOf(k,x.id)-spentCat(k,x.id)})).filter(f=>f.r>0.004);
   $("#cvTitle").textContent = `Te pasaste ${S.currency} ${fmt(exc)} en ${cat.name}`;
   $("#cvSub").textContent = fuentes.length ? "¿De qué presupuesto lo sacas? Esa plata pasa de esa categoría a esta."
                                            : "Ninguna otra categoría tiene presupuesto libre.";
@@ -1853,6 +2147,165 @@ function cubrir(k,c){
     closeSheet(shCover); renderAll(); };
   openSheet(shCover);
 }
+
+/* =========================================================
+   Deudas: lista (Inicio y Plan), agregar / editar y registrar pagos
+   ========================================================= */
+const ordenDeuda = (a,b)=>{ const x=vence(a), y=vence(b);
+  return x&&y ? x.fecha.localeCompare(y.fecha) : x ? -1 : y ? 1 : 0; };
+function debtRow(d){
+  const tot=totalDeuda(d), pag=pagadoDeuda(d), f=faltaDeuda(d), v=vence(d), n=v?diasA(v.fecha):null;
+  const lista = f<=0.004, urge = v && n<=3;
+  const sub = lista ? `✓ Pagada · ${S.currency} ${fmt(tot)}`
+    : d.tipo==="cuotas" ? `Cuota ${v.n} de ${d.cuotas}: ${S.currency} ${fmt(v.monto)}, ${cuandoTxt(v.fecha)}`
+    : v ? cap(cuandoTxt(v.fecha)) : "Sin fecha";
+  return `<button class="row" data-debt="${d.id}" style="${lista?"opacity:.6":""}">
+    <span class="dot" style="width:34px;height:34px;border-radius:11px;font-size:16px;background:${rgba(lista?"#0ea47a":"#6b7a74",.15)}">${d.tipo==="cuotas"?"🏦":"🤝"}</span>
+    <span class="row__b"><span class="row__t"><span>${esc(d.name)}</span>
+        <span class="row__v">${lista?"✓":`${S.currency} ${fmt(f)}`}</span></span>
+      ${lista?"":`<span class="bar bar--sm"><span style="width:${tot>0?Math.min(100,pag/tot*100):0}%"></span></span>`}
+      <span class="row__s"><span style="${urge?"color:var(--coral-dk);font-weight:600":""}">${sub}</span>
+        ${!lista && pag>0.004 ? `<span style="white-space:nowrap">pagaste ${fmt(pag)}</span>` : ""}</span></span></button>`;
+}
+function renderDeudas(){
+  const pend=S.debts.filter(d=>faltaDeuda(d)>0.004).sort(ordenDeuda);
+  const listas=S.debts.filter(d=>faltaDeuda(d)<=0.004);
+  const total=pend.reduce((s,d)=>s+faltaDeuda(d),0);
+  // Inicio: las que faltan pagar y cuánto vence antes del próximo cobro
+  const pc=proxCobro(), hasta = S.payDay>1 ? `tu cobro (${pc.fecha})` : "fin de mes";
+  const antes=pend.map(d=>({d,v:vence(d)})).filter(x=>x.v && x.v.fecha<pc.iso);
+  const antesTot=antes.reduce((s,x)=>s+x.v.monto,0);
+  $("#debtSec").classList.toggle("hide", !pend.length);
+  $("#debtHome").innerHTML = pend.map(debtRow).join("")
+    + `<div style="padding:11px 14px 13px;font-size:12.5px;font-weight:600">`
+    + (antes.length ? `<div style="color:var(--coral-dk)">Antes de ${hasta} tienes que pagar ${S.currency} ${fmt(antesTot)} (${antes.map(x=>esc(x.d.name)).join(", ")})</div>`
+                    : `<div style="color:var(--accent-dk)">✓ Nada vence antes de ${hasta}</div>`)
+    + `<div style="font-weight:400;color:var(--muted);margin-top:3px">Debes en total ${S.currency} ${fmt(total)}</div></div>`;
+  // Plan: todas, con agregar
+  $("#debtPlan").innerHTML = (S.debts.length ? [...pend,...listas].map(debtRow).join("")
+      : `<div style="padding:14px 14px 4px;color:var(--muted);font-size:13.5px">No tienes deudas anotadas.</div>`)
+    + `<button class="row" data-debtadd><span class="row__b"><span class="row__t"><span class="row__set">+ Agregar deuda</span>
+        ${pend.length?`<span class="row__v">${S.currency} ${fmt(total)}</span>`:""}</span>
+        ${pend.length?`<span class="row__s"><span></span><span>debes en total</span></span>`:""}</span></button>`;
+  [$("#debtHome"),$("#debtPlan")].forEach(b=>b.onclick=e=>{
+    if(e.target.closest("[data-debtadd]")) return openDeuda(null);
+    const r=e.target.closest("[data-debt]"); if(r) openPago(S.debts.find(d=>d.id===r.dataset.debt)); });
+}
+
+/* ---------- agregar / editar ---------- */
+const shDebt=$("#shDebt");
+let curDebt=null, dTipo="monto";
+function pintaTipo(){
+  $$("#dTipo button").forEach(b=>b.classList.toggle("on", b.dataset.dt===dTipo));
+  $("#dMonto").classList.toggle("hide", dTipo!=="monto");
+  $("#dCuotas").classList.toggle("hide", dTipo!=="cuotas");
+}
+function openDeuda(d){
+  curDebt=d||null; dTipo = d ? d.tipo : "monto";
+  const cu = d && d.tipo==="cuotas", v = d && vence(d);
+  $("#dTitle").textContent = d ? "Editar deuda" : "Nueva deuda";
+  $("#dName").value  = d ? d.name : "";
+  $("#dTotal").value = d && !cu ? d.total : "";
+  $("#dFecha").value = d && !cu ? (d.fecha||"") : "";
+  $("#dCuota").value = cu ? d.cuota : "";
+  $("#dN").value     = cu ? d.cuotas : "";
+  // al editar se muestran las cuotas pagadas en total y la fecha de la que sigue
+  $("#dPrev").value  = cu ? cuotasPag(d) : "";
+  $("#dProx").value  = cu ? (v ? v.fecha : sumaMeses(d.inicio, d.cuotas-1)) : "";
+  $("#dDel").classList.toggle("hide", !d);
+  pintaTipo(); openSheet(shDebt);
+}
+$("#dTipo").onclick = e=>{ const b=e.target.closest("[data-dt]"); if(!b) return; dTipo=b.dataset.dt; pintaTipo(); };
+$("#dSave").onclick = ()=>{
+  const name=$("#dName").value.trim();
+  if(!name){ toast("Pon a quién le debes"); return; }
+  const num = s => { const v=parseFloat(String($(s).value).replace(",",".")); return isFinite(v) ? v : 0; };
+  let campos;
+  if(dTipo==="cuotas"){
+    const cuota=Math.round(num("#dCuota")*100)/100, n=Math.round(num("#dN")),
+          hechas=Math.max(0,Math.round(num("#dPrev"))), prox=$("#dProx").value;
+    if(!(cuota>0)){ toast("Pon el monto de la cuota"); return; }
+    if(!(n>=1)){ toast("Pon cuántas cuotas son"); return; }
+    if(hechas>n){ toast("Las cuotas pagadas no pueden ser más que el total"); return; }
+    if(hechas<n && !prox){ toast("Pon la fecha de la próxima cuota"); return; }
+    // de las cuotas pagadas, las que ya están anotadas como pagos aquí no se cuentan dos veces
+    const conPagos = curDebt ? Math.floor((sum(curDebt.pagos)+0.005)/cuota) : 0;
+    const previas = Math.max(0, hechas-conPagos);
+    campos = { tipo:"cuotas", cuota, cuotas:n, previas,
+               inicio: sumaMeses(prox || today(), -Math.min(n, previas+conPagos)) };
+  } else {
+    const total=Math.round(num("#dTotal")*100)/100;
+    if(!(total>0)){ toast("Pon cuánto debes"); return; }
+    campos = { tipo:"monto", total, fecha:$("#dFecha").value||"" };
+  }
+  const nueva=!curDebt;
+  if(curDebt){ ["cuota","cuotas","previas","inicio","total","fecha"].forEach(k=>delete curDebt[k]);
+               Object.assign(curDebt, {name}, campos); }
+  else S.debts.push({id:uid(), name, ...campos, pagos:[]});
+  save(); closeSheet(shDebt); renderAll(); toast(nueva ? "Deuda anotada" : "Deuda actualizada");
+};
+$("#dDel").onclick = ()=>{
+  if(!curDebt) return;
+  if(!confirm(`¿Eliminar la deuda "${curDebt.name}"?`
+    + (curDebt.pagos.length ? `\nTambién se borran sus ${curDebt.pagos.length} pago(s) anotados.` : ""))) return;
+  S.debts=S.debts.filter(d=>d!==curDebt); save(); closeSheet(shDebt); renderAll(); toast("Deuda eliminada");
+};
+
+/* ---------- registrar un pago ---------- */
+const shPay=$("#shPay");
+let curPay=null, pSrc="";
+const pPad = makePad("#pPad","#pAmt","#pAmtV", v=>{ $("#pSave").disabled=!(v>0); hintPago(); });
+function hintPago(){
+  if(!curPay) return;
+  const el=$("#pHint");
+  if(!pSrc){ el.textContent="No toca tu plata del día a día: sale del resto de tu sueldo o de tu ahorro."; return; }
+  const m=metOf(pSrc), k=mk($("#pDate").value||today());
+  el.textContent = `Sale de tu plata del día a día: en ${m.name} te quedarían ${S.currency} ${fmt(availMet(k,pSrc)-pPad.val())}.`;
+}
+function pintaPago(){
+  const d=curPay, f=faltaDeuda(d), v=vence(d);
+  $("#pTitle").textContent = `Pagar: ${d.name}`;
+  $("#pSub").textContent = f<=0.004 ? "✓ Ya está pagada"
+    : `Te faltan ${S.currency} ${fmt(f)}` + (d.tipo==="cuotas" ? ` · cuota ${v.n} de ${d.cuotas}` : "")
+      + (v ? ` · ${cuandoTxt(v.fecha)}` : "");
+  renderChips($("#pSrc"), [{id:"", name:"Plata aparte", icon:"🗂️", color:"#6b7a74"}, ...metDia()], pSrc,
+    id=>{ pSrc=id; pintaPago(); });
+  const ps=[...d.pagos].sort((a,b)=>b.date.localeCompare(a.date));
+  $("#pHist").innerHTML = ps.length ? `<div class="lbl">Pagos anotados</div><div class="card" style="overflow:hidden">`
+    + ps.map(p=>`<div class="row" style="cursor:default"><span class="row__b">
+        <span class="row__t"><span>${dayLbl(p.date)}</span><span class="row__v">${S.currency} ${fmt(p.amount)}</span></span>
+        <span class="row__s"><span>${p.method ? esc(metOf(p.method).name) : "Plata aparte"}</span>
+          <button class="row__set" data-unpay="${p.id}" style="background:none;border:0;padding:0;cursor:pointer">Quitar</button></span>
+      </span></div>`).join("") + `</div>` : "";
+  hintPago();
+}
+function openPago(d){
+  if(!d) return;
+  curPay=d; pSrc=""; $("#pDate").value=today();
+  const f=faltaDeuda(d), v=vence(d);
+  pPad.set(f<=0.004 ? 0 : v ? v.monto : f);   // propone la cuota o lo que falta
+  pintaPago(); openSheet(shPay);
+}
+$("#pDate").onchange = hintPago;
+$("#pEdit").onclick = ()=>{ const d=curPay; closeSheet(shPay); openDeuda(d); };
+$("#pSave").onclick = ()=>{
+  const d=curPay; if(!d) return;
+  const amt=Math.round(pPad.val()*100)/100, f=faltaDeuda(d);
+  if(!(amt>0)) return;
+  if(amt>f+0.004){ toast(`Solo te faltan ${S.currency} ${fmt(f)}`); return; }
+  d.pagos.push({id:uid(), date:$("#pDate").value||today(), amount:amt, method:pSrc||null});
+  save(); closeSheet(shPay); renderAll();
+  const r=faltaDeuda(d);
+  toast(r<=0.004 ? `¡Listo! Terminaste de pagar ${d.name} 🎉` : `Pago anotado ✓  Te faltan ${S.currency} ${fmt(r)}`);
+};
+$("#pHist").onclick = e=>{
+  const b=e.target.closest("[data-unpay]"); if(!b || !curPay) return;
+  if(!confirm("¿Quitar este pago?")) return;
+  curPay.pagos=curPay.pagos.filter(p=>p.id!==b.dataset.unpay);
+  save(); renderAll();
+  const v=vence(curPay); pPad.set(v ? v.monto : faltaDeuda(curPay));   // vuelve a proponer lo que toca
+  pintaPago(); toast("Pago quitado");
+};
 
 /* =========================================================
    Selector de mes
@@ -1935,9 +2388,11 @@ $("#oCur").onclick=()=>{
   if(v&&v.trim()){ S.currency=v.trim().slice(0,4); save(); renderAll(); toast("Moneda actualizada"); }
 };
 $("#oWipe").onclick=()=>{
-  if(!confirm("¿Borrar TODOS tus movimientos, presupuestos y saldos?\nNo se puede deshacer.\n\nSugerencia: descarga primero una copia de seguridad.")) return;
+  if(!confirm("¿Borrar TODOS tus movimientos, presupuestos, saldos y deudas?\nNo se puede deshacer.\n\nSugerencia: descarga primero una copia de seguridad.")) return;
   if(!confirm("Confirma otra vez: se borrará todo.")) return;
   const d=DEF(); d.currency=S.currency; d.catsE=S.catsE; d.catsI=S.catsI; d.methods=S.methods; d.payDay=S.payDay;
+  // las categorías que eran fondos lo siguen siendo, pero empiezan de cero
+  d.funds=Object.fromEntries(Object.keys(S.funds||{}).map(c=>[c,{desde:mk(today())}]));
   Object.keys(S).forEach(k=>delete S[k]); Object.assign(S,d);
   save(); VM=mk(today()); renderAll(); toast("Todo borrado");
 };
@@ -1953,6 +2408,8 @@ $$("[data-xl]").forEach(e=>e.onclick=()=>closeSheet(shList));
 $$("[data-xi]").forEach(e=>e.onclick=()=>closeSheet(shItem));
 $$("[data-xm]").forEach(e=>e.onclick=()=>closeSheet(shMonth));
 $$("[data-xc]").forEach(e=>e.onclick=()=>closeSheet(shCover));
+$$("[data-xd]").forEach(e=>e.onclick=()=>closeSheet(shDebt));
+$$("[data-xp]").forEach(e=>e.onclick=()=>closeSheet(shPay));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape")
   $$('.sh[data-open="1"]').forEach(closeSheet); });
 
@@ -1974,7 +2431,7 @@ function renderAll(){
   ensureBudget(VM);
   $$(".mLabel").forEach(e=>e.textContent=mLabel(VM));
   $$("[data-cur]").forEach(e=>e.textContent=S.currency);
-  renderHome(); renderPlan(); renderMoves(); renderRep(); renderCfg(); renderClose(); paintTx();
+  renderHome(); renderPlan(); renderMoves(); renderDeudas(); renderRep(); renderCfg(); renderClose(); paintTx();
 }
 renderAll();
 
