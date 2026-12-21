@@ -274,6 +274,25 @@ h1,h2,h3,h4,p{margin:0}
 #closeBox .row__v.pos{color:var(--accent-dk)}
 #closeBox .row__v.neg{color:var(--coral-dk)}
 
+/* reparto del sueldo: cascada de sueldo → día a día → deudas → ahorro */
+.rp{display:flex;align-items:center;gap:12px;padding:11px 14px;width:100%;text-align:left;
+  border-bottom:1px solid var(--line)}
+.rp:last-child{border-bottom:0}
+button.rp:active{background:var(--surface-2)}
+.rp .dot{width:32px;height:32px;border-radius:10px;font-size:15px}
+.rp__b{display:block;flex:1;min-width:0}
+.rp__t{display:block;font-weight:600;font-size:14.5px}
+.rp__s{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.rp__v{font-family:var(--mono);font-weight:700;font-size:14.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rp--sum{background:var(--surface-2)}
+.rp--sum .rp__t{font-weight:700;padding-left:44px}
+.rp--sum .rp__v{font-size:16px}
+.rp__in{padding-left:44px}
+.rp__go{font-size:12.5px;font-weight:700;color:var(--accent-dk);background:var(--accent-soft);
+  border-radius:999px;padding:5px 11px;white-space:nowrap;flex:none}
+.seg button.on[data-ah="dep"]{background:var(--accent)}
+.seg button.on[data-ah="ret"]{background:var(--coral)}
+
 /* ============ Sheets ============ */
 .sh{position:fixed;inset:0;z-index:70;visibility:hidden}
 .sh[data-open="1"]{visibility:visible}
@@ -481,6 +500,9 @@ body{overflow-x:hidden;min-height:100dvh}
     <button data-v="plan">
       <svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 16V9m4 7v-4m4 4V6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Plan</button>
+    <button data-v="sal">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 7.5V6.8A1.8 1.8 0 0 1 6.8 5h10.4a1 1 0 0 1 1 1v1.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="3.5" y="7.5" width="17" height="12" rx="2.5" stroke="currentColor" stroke-width="1.9"/><path d="M20.5 11.5h-3.2a2 2 0 0 0 0 4h3.2" stroke="currentColor" stroke-width="1.9"/></svg>
+      Sueldo</button>
     <button data-v="rep">
       <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.4" stroke="currentColor" stroke-width="1.9"/><path d="M12 3.6V12l5.9 5.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
       Informes</button>
@@ -674,7 +696,7 @@ body{overflow-x:hidden;min-height:100dvh}
         <h3 class="sec__t">Deudas</h3>
         <div class="card" id="debtPlan" style="overflow:hidden"></div>
         <p style="font-size:12px;color:var(--muted);margin:9px 4px 0">
-          Toca una deuda para registrar un pago. Si pagas con Yape o Efectivo, sale de tu plata del día a día; con «Plata aparte» (el resto de tu sueldo o tu ahorro), no.</p>
+          Toca una deuda para registrar un pago. Si pagas con Yape o Efectivo, sale de tu plata del día a día; con «Resto del sueldo» o una cuenta de ahorro, no. Lo que vence cada mes lo ves también en la pestaña Sueldo.</p>
       </div>
 
       <div class="sec" id="closeSec">
@@ -682,6 +704,48 @@ body{overflow-x:hidden;min-height:100dvh}
         <div class="card" id="closeBox"></div>
       </div>
 
+    </section>
+
+    <!-- ================= SUELDO: reparto de lo que no es del día a día ================= -->
+    <section class="view view--pad" id="v-sal">
+      <div class="head">
+        <div class="brand"><i></i>Sueldo</div>
+        <div class="mnav">
+          <button class="mstep" data-step="-1" aria-label="Mes anterior">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="mbtn" id="monthBtn4"><span class="mLabel">—</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="mstep" data-step="1" aria-label="Mes siguiente">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+
+      <div class="sec" style="margin-top:4px">
+        <h3 class="sec__t" id="salT">Reparto del sueldo</h3>
+        <div class="card" id="salTop" style="overflow:hidden"></div>
+        <p style="font-size:12px;color:var(--muted);margin:9px 4px 0">
+          Aquí repartes lo que no es del día a día: deudas y ahorro. Nada de esto aparece en Inicio ni cuenta como plata para gastar.</p>
+      </div>
+
+      <div class="sec hide" id="salOtrasSec">
+        <h3 class="sec__t">Otras deudas</h3>
+        <div class="card" id="salOtras" style="overflow:hidden"></div>
+      </div>
+
+      <div class="sec">
+        <h3 class="sec__t">Tu ahorro</h3>
+        <div class="card" id="salAho" style="overflow:hidden"></div>
+        <div class="acts" style="margin-top:10px">
+          <button class="btn btn--go" id="salGuardar" style="height:48px;font-size:15px">+ Guardar plata</button>
+          <button class="btn" id="salSacar" style="height:48px;font-size:15px;background:var(--surface);border:1px solid var(--line);color:var(--coral-dk)">− Sacar plata</button>
+        </div>
+      </div>
+
+      <div class="sec hide" id="salMovSec">
+        <h3 class="sec__t" id="salMovT">Movimientos de ahorro</h3>
+        <div class="card" id="salMov" style="overflow:hidden"></div>
+      </div>
     </section>
 
     <!-- ================= INFORMES ================= -->
@@ -923,6 +987,86 @@ body{overflow-x:hidden;min-height:100dvh}
   </div>
 </div>
 
+<!-- ============ Hoja: guardar / sacar plata del ahorro ============ -->
+<div class="sh" id="shAho" data-open="0">
+  <div class="sh__bd" data-xah></div>
+  <div class="sh__p" role="dialog" aria-label="Ahorro">
+    <div class="sh__g" data-xah></div>
+    <div class="seg" id="ahSeg" style="margin-top:6px">
+      <button data-ah="dep">Guardar</button><button data-ah="ret">Sacar</button></div>
+    <div class="amt z" id="ahAmt"><span class="c" data-cur>S/</span><span id="ahAmtV">0</span></div>
+    <div class="lbl" id="ahCtaL">¿En qué cuenta lo dejas?</div>
+    <div class="chips" id="ahCta" style="padding-bottom:6px"></div>
+    <div id="ahDepBox">
+      <div id="ahParaBox">
+        <div class="lbl">¿Para qué es?</div>
+        <div class="chips" id="ahPara" style="padding-bottom:6px"></div>
+      </div>
+      <div class="lbl">¿De dónde sale?</div>
+      <div class="chips" id="ahDe" style="padding-bottom:6px"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin:0 4px 8px" id="ahHint"></div>
+    <div class="dchips"><span style="font-size:12px;font-weight:700;color:var(--faint);margin-left:4px">Fecha</span>
+      <input type="date" id="ahDate">
+      <input class="note" id="ahNote" maxlength="40" placeholder="Nota (opcional)"
+        style="flex:1;min-width:130px;padding:7px 12px;font-size:13px;border-radius:999px"></div>
+    <div class="pad" id="ahPad"></div>
+    <div class="acts">
+      <button class="btn btn--x" data-xah aria-label="Cerrar">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="btn btn--go" id="ahSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Hoja: cuenta de ahorro ============ -->
+<div class="sh" id="shCta" data-open="0">
+  <div class="sh__bd" data-xct></div>
+  <div class="sh__p" role="dialog" aria-label="Cuenta de ahorro">
+    <div class="sh__g" data-xct></div>
+    <div class="sh__t"><span id="ctTitle">Nueva cuenta de ahorro</span></div>
+    <div class="inline2">
+      <div class="field"><label>Ícono</label>
+        <input class="note" id="ctIcon" maxlength="2" style="text-align:center;font-size:22px"></div>
+      <div class="field"><label>¿Dónde está?</label>
+        <input class="note" id="ctName" maxlength="22" placeholder="Ej. Compartamos"></div>
+    </div>
+    <div class="field"><label>¿Cuánto tienes ahí hoy?</label>
+      <input class="note" id="ctSaldo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div>
+    <p style="font-size:12px;color:var(--muted);margin:0 4px 4px" id="ctHint"></p>
+    <div class="acts">
+      <button class="btn btn--x" data-xct aria-label="Cerrar">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="btn btn--del hide" id="ctDel" aria-label="Eliminar cuenta">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="btn btn--go" id="ctSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Hoja: otro ingreso del mes (grati, CTS…) ============ -->
+<div class="sh" id="shIng" data-open="0">
+  <div class="sh__bd" data-xig></div>
+  <div class="sh__p" role="dialog" aria-label="Otro ingreso">
+    <div class="sh__g" data-xig></div>
+    <div class="sh__t"><span id="igTitle">Otro ingreso</span></div>
+    <div class="field"><label>¿Qué es?</label>
+      <input class="note" id="igName" maxlength="22" placeholder="Ej. Grati"></div>
+    <div class="chips" id="igSug" style="padding-bottom:10px">
+      <button class="chip" data-sug="Grati">Grati</button><button class="chip" data-sug="CTS">CTS</button>
+      <button class="chip" data-sug="Bono">Bono</button><button class="chip" data-sug="Utilidades">Utilidades</button></div>
+    <div class="field"><label>Monto</label>
+      <input class="note" id="igAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div>
+    <div class="acts">
+      <button class="btn btn--x" data-xig aria-label="Cerrar">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="btn btn--del hide" id="igDel" aria-label="Quitar ingreso">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="btn btn--go" id="igSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 /* Mis Finanzas — gastos e ingresos, presupuestos y saldos por método.
@@ -970,7 +1114,11 @@ const DEF = () => ({
   moves:{},     // "2026-11": [{id,from,to,amount}] presupuesto movido entre categorías
   dayDays:{},   // catId: días de la semana en que se gasta (0 = domingo … 6 = sábado); sin dato = todos
   funds:{},     // catId: {desde:"2026-12", aj:{mes:ajuste}} categorías que son fondos (lo que no se gasta se guarda)
-  debts:[],     // deudas: {id,name,tipo:"cuotas"|"monto",cuota,cuotas,previas,inicio,total,fecha,pagos:[{id,date,amount,method}]}
+  debts:[],     // deudas: {id,name,tipo:"cuotas"|"monto",cuota,cuotas,previas,inicio,total,fecha,pagos:[{id,date,amount,method,cuenta?}]}
+                //   pago sin method ni cuenta = del resto del sueldo; con cuenta = desde una cuenta de ahorro
+  reparto:{},   // "2027-01": {sueldo:1590, extras:[{id,name,icon,amount}]} sueldo completo (se repite en los meses que siguen) y grati, CTS…
+  cuentas:[],   // cuentas de ahorro: {id,name,icon,color,inicial}
+  ahorros:[],   // movimientos de ahorro: {id,date,cuenta,amount,tipo:"dep"|"ret",para?:deudaId,de?:"otra",note?}
 });
 
 let S;
@@ -1195,6 +1343,77 @@ function cuandoTxt(iso){ const n=diasA(iso), f=diaMes(new Date(iso+"T00:00:00"))
        : n===1 ? "vence mañana" : `vence el ${f} (en ${n} días)`; }
 // pagos de deudas hechos con un método del día a día, en el mes k
 const pagoMet = (k,m) => S.debts.reduce((s,d)=>s+sum(d.pagos.filter(p=>p.method===m && mk(p.date)===k)),0);
+
+/* =========================================================
+   Sueldo: lo que no es del día a día (deudas y ahorro)
+   ========================================================= */
+const r2 = n => Math.round(n*100)/100;
+// fechas en que empieza y termina (sin incluir) el mes k según el día de cobro
+const iniMes = k => { const [y,m]=k.split("-").map(Number); return isoOf(new Date(y, m-1, S.payDay||1)); };
+const finMes = k => { const [y,m]=k.split("-").map(Number); return isoOf(new Date(y, m, S.payDay||1)); };
+
+/* ---------- cuentas de ahorro ---------- */
+const ctaOf = id => S.cuentas.find(c=>c.id===id);
+const movSigno = a => a.tipo==="ret" ? -a.amount : a.amount;
+const pagosCta = id => S.debts.reduce((s,d)=>s+sum(d.pagos.filter(p=>p.cuenta===id)),0);
+// saldo = lo que había al anotarla + lo guardado − lo sacado − las deudas pagadas desde ahí
+const saldoCta = id => { const c=ctaOf(id);
+  return r2((c ? c.inicial||0 : 0) + S.ahorros.filter(a=>a.cuenta===id).reduce((s,a)=>s+movSigno(a),0) - pagosCta(id)); };
+const fuentePago = p => p.cuenta ? (ctaOf(p.cuenta)||{name:"Tu ahorro"}).name
+                      : p.method ? metOf(p.method).name : "Resto del sueldo";
+// plata separada para una deuda (en una cuenta o en todas): lo guardado para ella − lo ya pagado desde el ahorro
+function separado(debtId, ctaId){
+  const d=S.debts.find(x=>x.id===debtId); if(!d || faltaDeuda(d)<=0.004) return 0;
+  const g=S.ahorros.filter(a=>a.para===debtId && (!ctaId || a.cuenta===ctaId)).reduce((s,a)=>s+movSigno(a),0);
+  const p=sum(d.pagos.filter(x=>x.cuenta && (!ctaId || x.cuenta===ctaId)));
+  return Math.max(0, Math.min(faltaDeuda(d), r2(g-p)));
+}
+
+/* ---------- deudas que vencen en un mes ---------- */
+// lo que la deuda pide pagar antes de esa fecha (sin contar lo pagado)
+function debidoAntes(d, iso){
+  if(d.tipo==="cuotas"){ let n=0; for(let i=0;i<d.cuotas;i++) if(sumaMeses(d.inicio,i)<iso) n++; return n*d.cuota; }
+  return d.fecha && d.fecha<iso ? d.total : 0;
+}
+/* lo que vence en el mes k y falta pagar. En el mes actual entra lo atrasado;
+   en los que vienen se supone que lo anterior se paga a tiempo. En meses pasados, nada */
+function pendienteEn(d,k){
+  const cur=mk(today()); if(k<cur) return 0;
+  const pag=pagadoDeuda(d), base = k===cur ? pag : Math.max(pag, debidoAntes(d, iniMes(k)));
+  return Math.max(0, Math.min(faltaDeuda(d), r2(debidoAntes(d, finMes(k)) - base)));
+}
+// cuándo vence lo de ese mes (y qué cuota es)
+function venceEn(d,k){
+  if(k===mk(today())) return vence(d);
+  if(d.tipo==="cuotas"){ const a=iniMes(k), b=finMes(k);
+    for(let i=0;i<d.cuotas;i++){ const f=sumaMeses(d.inicio,i); if(f>=a && f<b) return {fecha:f, n:i+1}; }
+    return null; }
+  return d.fecha ? {fecha:d.fecha} : null;
+}
+
+/* ---------- reparto del mes ---------- */
+// el sueldo completo se repite en los meses que siguen hasta que lo cambies
+function sueldoDe(k){
+  const ks=Object.keys(S.reparto).filter(x=>x<=k && S.reparto[x].sueldo!==undefined).sort();
+  return ks.length ? S.reparto[ks[ks.length-1]].sueldo : 0;
+}
+const extrasDe = k => (S.reparto[k] && S.reparto[k].extras) || [];
+const presuDe  = k => S.catsE.reduce((s,c)=>s+(budOf(k)[c.id]||0),0);   // lo que pusiste en Plan
+const pagoDelSueldo = p => !p.method && !p.cuenta;
+/* sueldo − día a día = para repartir; − deudas del mes = te queda para ahorrar; − lo guardado = falta guardar */
+function reparto(k){
+  const sueldo=sueldoDe(k), extras=extrasDe(k), ing=sueldo+sum(extras);
+  const dTx=txOf(k).filter(t=>t.type==="ingreso" && t.cat==="sueldo");
+  const diaReg=dTx.length>0, dia = diaReg ? sum(dTx) : presuDe(k);
+  const deudas=S.debts.map(d=>{
+    const ps=d.pagos.filter(p=>mk(p.date)===k);
+    return { d, pagSue:sum(ps.filter(pagoDelSueldo)), otros:ps.filter(p=>!pagoDelSueldo(p)), pend:pendienteEn(d,k) };
+  }).filter(x=>x.pagSue>0.004 || x.pend>0.004 || x.otros.length);
+  const pagos=deudas.reduce((s,x)=>s+x.pagSue+x.pend,0);
+  const deps=S.ahorros.filter(a=>a.tipo!=="ret" && a.de!=="otra" && mk(a.date)===k);
+  const guardado=sum(deps), paraRep=r2(ing-dia), queda=r2(paraRep-pagos);
+  return { sueldo, extras, ing, dTx, diaReg, dia, deudas, pagos, deps, guardado, paraRep, queda, falta:r2(queda-guardado) };
+}
 /* se sabe cuánta plata hay desde el primer mes con saldo declarado o ingresos
    (los meses siguientes la arrastran); antes de eso, no */
 function hayPlata(k){
@@ -2287,7 +2506,20 @@ const pPad = makePad("#pPad","#pAmt","#pAmtV", v=>{ $("#pSave").disabled=!(v>0);
 function hintPago(){
   if(!curPay) return;
   const el=$("#pHint");
-  if(!pSrc){ el.textContent="No toca tu plata del día a día: sale del resto de tu sueldo o de tu ahorro."; return; }
+  if(!pSrc){
+    // si separó plata para esta deuda en una cuenta, se lo recuerda
+    const seps=S.cuentas.map(c=>({c, s:separado(curPay.id,c.id)})).filter(x=>x.s>0.004);
+    el.textContent = "No toca tu plata del día a día: sale del resto de tu sueldo (lo ves en la pestaña Sueldo)."
+      + (seps.length ? ` Separaste ${seps.map(x=>`${S.currency} ${fmt(x.s)} en ${x.c.name}`).join(" y ")} para esta deuda: si pagas con esa plata, elige esa cuenta.` : "");
+    return;
+  }
+  if(pSrc.startsWith("c:")){
+    const c=ctaOf(pSrc.slice(2)); if(!c){ el.textContent=""; return; }
+    const sep=separado(curPay.id,c.id);
+    el.textContent = `Sale de tu ahorro en ${c.name}: te quedarían ${S.currency} ${fmt(saldoCta(c.id)-pPad.val())}.`
+      + (sep>0.004 ? ` Ahí separaste ${S.currency} ${fmt(sep)} para esta deuda.` : "");
+    return;
+  }
   const m=metOf(pSrc), k=mk($("#pDate").value||today());
   el.textContent = `Sale de tu plata del día a día: en ${m.name} te quedarían ${S.currency} ${fmt(availMet(k,pSrc)-pPad.val())}.`;
 }
@@ -2297,13 +2529,14 @@ function pintaPago(){
   $("#pSub").textContent = f<=0.004 ? "✓ Ya está pagada"
     : `Te faltan ${S.currency} ${fmt(f)}` + (d.tipo==="cuotas" ? ` · cuota ${v.n} de ${d.cuotas}` : "")
       + (v ? ` · ${cuandoTxt(v.fecha)}` : "");
-  renderChips($("#pSrc"), [{id:"", name:"Plata aparte", icon:"🗂️", color:"#6b7a74"}, ...metDia()], pSrc,
+  renderChips($("#pSrc"), [{id:"", name:"Resto del sueldo", icon:"💼", color:"#6b7a74"},
+      ...S.cuentas.map(c=>({id:"c:"+c.id, name:c.name, icon:c.icon, color:c.color})), ...metDia()], pSrc,
     id=>{ pSrc=id; pintaPago(); });
   const ps=[...d.pagos].sort((a,b)=>b.date.localeCompare(a.date));
   $("#pHist").innerHTML = ps.length ? `<div class="lbl">Pagos anotados</div><div class="card" style="overflow:hidden">`
     + ps.map(p=>`<div class="row" style="cursor:default"><span class="row__b">
         <span class="row__t"><span>${dayLbl(p.date)}</span><span class="row__v">${S.currency} ${fmt(p.amount)}</span></span>
-        <span class="row__s"><span>${p.method ? esc(metOf(p.method).name) : "Plata aparte"}</span>
+        <span class="row__s"><span>${esc(fuentePago(p))}</span>
           <button class="row__set" data-unpay="${p.id}" style="background:none;border:0;padding:0;cursor:pointer">Quitar</button></span>
       </span></div>`).join("") + `</div>` : "";
   hintPago();
@@ -2322,7 +2555,12 @@ $("#pSave").onclick = ()=>{
   const amt=Math.round(pPad.val()*100)/100, f=faltaDeuda(d);
   if(!(amt>0)) return;
   if(amt>f+0.004){ toast(`Solo te faltan ${S.currency} ${fmt(f)}`); return; }
-  d.pagos.push({id:uid(), date:$("#pDate").value||today(), amount:amt, method:pSrc||null});
+  const cta = pSrc.startsWith("c:") ? pSrc.slice(2) : null;
+  if(cta && amt>saldoCta(cta)+0.004
+     && !confirm(`En ${ctaOf(cta).name} solo tienes ${S.currency} ${fmt(saldoCta(cta))}. ¿Anotar el pago igual?`)) return;
+  const pago={id:uid(), date:$("#pDate").value||today(), amount:amt, method:(pSrc && !cta) ? pSrc : null};
+  if(cta) pago.cuenta=cta;
+  d.pagos.push(pago);
   save(); closeSheet(shPay); renderAll();
   const r=faltaDeuda(d);
   toast(r<=0.004 ? `¡Listo! Terminaste de pagar ${d.name} 🎉` : `Pago anotado ✓  Te faltan ${S.currency} ${fmt(r)}`);
@@ -2337,6 +2575,318 @@ $("#pHist").onclick = e=>{
 };
 
 /* =========================================================
+   Pestaña Sueldo: reparto, otras deudas y cuentas de ahorro
+   ========================================================= */
+const mesDe = k => MES[+k.slice(5)-1];
+// fila de la cascada; con attrs es un botón
+function rpRow(attrs, o){
+  const tag = attrs ? "button" : "div";
+  return `<${tag} class="rp" ${attrs||""}>
+    <span class="dot" style="background:${rgba(o.color||"#6b7a74",.16)}">${o.icon}</span>
+    <span class="rp__b"><span class="rp__t">${o.t}</span>${o.s?`<span class="rp__s" style="${o.sStyle||""}">${o.s}</span>`:""}</span>
+    ${o.pill?`<span class="rp__go">${o.pill}</span>`:""}
+    <span class="rp__v" style="${o.vStyle||""}">${o.v||""}</span></${tag}>`;
+}
+function rpSum(attrs, t, v, o={}){
+  const tag = attrs ? "button" : "div";
+  return `<${tag} class="rp rp--sum" ${attrs||""}><span class="rp__b"><span class="rp__t">${t}</span></span>
+    ${o.pill?`<span class="rp__go">${o.pill}</span>`:""}
+    <span class="rp__v" style="${o.bad?"color:var(--coral-dk)":o.ok?"color:var(--accent-dk)":""}">${v}</span></${tag}>`;
+}
+const iconDeuda = d => d.tipo==="cuotas" ? "🏦" : "🤝";
+
+function renderSueldo(){
+  const k=VM, cur=mk(today()), C=S.currency, r=reparto(k), mes=mesDe(k);
+  $("#salT").textContent = S.payDay>1 ? `Reparto del sueldo · ${rango(k)}` : "Reparto del sueldo";
+
+  /* ---- arriba: lo que te queda para ahorrar ---- */
+  let h;
+  if(!(r.ing>0)){
+    h = `<button class="close__top" data-rp="sueldo" style="display:block;width:100%;text-align:left">
+      <div class="close__lbl">Tu sueldo de ${mes}</div>
+      <div class="close__big">Toca para ponerlo</div>
+      <div class="close__sub">Pon tu sueldo completo, lo que te llega a la cuenta. La app le resta lo del día a día y tus deudas del mes, y te dice cuánto te queda para ahorrar.</div></button>`;
+  } else {
+    const falta = r.queda < -0.004;
+    let sub;
+    if(falta) sub = `Tus deudas de ${mes} son más que lo que te queda del sueldo: tendrías que sacar ${C} ${fmt(-r.queda)} de tu ahorro.`;
+    else if(r.falta > 0.004) sub = r.guardado>0.004
+      ? `Ya guardaste ${C} ${fmt(r.guardado)}. Falta decidir dónde dejas ${C} ${fmt(r.falta)}.`
+      : "Decide en qué cuenta lo dejas hasta el próximo cobro.";
+    else if(r.falta < -0.004) sub = `Guardaste ${C} ${fmt(-r.falta)} más de lo que te quedaba. Si esa plata salió de otro lado, anótala como «Otra plata».`;
+    else sub = r.queda>0.004 ? "✓ Ya lo guardaste todo." : `En ${mes} no te queda nada para ahorrar.`;
+    h = `<div class="close__top ${falta?"bad":"ok"}">
+      <div class="close__lbl">${falta ? `Te falta para tus deudas de ${mes}` : `Te queda para ahorrar en ${mes}`}</div>
+      <div class="close__big">${C} ${fmt(Math.abs(r.queda))}</div>
+      <div class="close__sub">${sub}</div></div>`;
+  }
+
+  /* ---- cascada: sueldo − día a día − deudas − guardado ---- */
+  h += rpRow(`data-rp="sueldo"`, { icon:"💼", color:"#0ea47a", t:"Sueldo",
+         s: r.sueldo>0 ? "Completo, lo que te llega a la cuenta" : "Toca para ponerlo",
+         v: r.sueldo>0 ? fmt(r.sueldo) : "—" });
+  r.extras.forEach(x=>{ h += rpRow(`data-rpx="${x.id}"`, { icon:x.icon||"✨", color:"#f4a72c", t:esc(x.name),
+         s:`Solo en ${mes}`, v:"+ "+fmt(x.amount) }); });
+  h += `<button class="rp" data-rp="ext"><span class="row__set rp__in">+ Agregar grati, CTS u otro ingreso</span></button>`;
+  // sin sueldo no hay nada que repartir: las deudas pasan a «Otras deudas»
+  const conSueldo = r.ing>0;
+  if(conSueldo){
+  const mets=[...new Set(r.dTx.map(t=>metOf(t.method).name))].join(" y ");
+  h += rpRow(r.diaReg ? "" : `data-rp="dia"`, { icon:"📱", color:"#7b3fa0", t:"Para el día a día",
+         s: r.diaReg ? `Lo que registraste como sueldo en ${esc(mets)}`
+          : r.dia>0 ? `Lo que pusiste en Plan · ${k===cur ? "toca para registrarlo cuando cobres" : "regístralo cuando cobres"}`
+          : "Aún no tienes presupuesto en Plan",
+         v:"− "+fmt(r.dia) });
+  h += rpSum("", "Para repartir", `${C} ${fmt(r.paraRep)}`, {bad:r.paraRep<-0.004});
+
+  if(r.deudas.length) r.deudas.forEach(x=>{
+    const d=x.d, v=venceEn(d,k), monto=x.pagSue+x.pend, sep=separado(d.id);
+    const s=[];
+    if(x.pend>0.004) s.push(v ? cap(cuandoTxt(v.fecha)) : "Por pagar");
+    if(x.pagSue>0.004) s.push(`${x.pend>0.004 ? "ya pagaste" : "✓ Pagaste"} ${fmt(x.pagSue)}`);
+    x.otros.forEach(p=>s.push(`pagaste ${fmt(p.amount)} con ${esc(fuentePago(p))}${p.method?" (del día a día)":""}`));
+    if(sep>0.004 && x.pend>0.004) s.push(`separaste ${fmt(sep)}`);
+    const urge = x.pend>0.004 && v && diasA(v.fecha)<=3;
+    h += rpRow(`data-rpd="${d.id}"`, { icon:iconDeuda(d), color: x.pend>0.004 ? "#f2643f" : "#0ea47a",
+      t: esc(d.name) + (d.tipo==="cuotas" && v && v.n ? ` · cuota ${v.n} de ${d.cuotas}` : ""),
+      s: s.join(" · "), sStyle: urge ? "color:var(--coral-dk);font-weight:600" : "",
+      pill: x.pend>0.004 ? "Pagar" : "",
+      v: monto>0.004 ? "− "+fmt(monto) : "✓", vStyle: monto>0.004 ? "" : "color:var(--accent-dk)" });
+  });
+  else h += `<div class="rp"><span class="rp__s rp__in">No tienes deudas que pagar en ${mes}.</span></div>`;
+  h += rpSum("", "Te queda para ahorrar", `${C} ${fmt(r.queda)}`, {bad:r.queda<-0.004});
+
+  // lo guardado del sueldo, por cuenta
+  const porCta={};
+  r.deps.forEach(a=>{ (porCta[a.cuenta] = porCta[a.cuenta] || []).push(a); });
+  Object.keys(porCta).forEach(id=>{
+    const c=ctaOf(id)||{name:"Cuenta borrada", icon:"🏦", color:"#6b7a74"}, as=porCta[id];
+    const paras=[...new Set(as.filter(a=>a.para).map(a=>(S.debts.find(d=>d.id===a.para)||{name:"una deuda"}).name))];
+    h += rpRow("", { icon:c.icon, color:c.color, t:`Guardado en ${esc(c.name)}`,
+      s: paras.length ? `con plata para ${paras.map(esc).join(" y ")}` : "", v:"− "+fmt(sum(as)) });
+  });
+  if(r.falta>0.004 && r.ing>0)
+    h += rpSum(`data-rp="guardar"`, "Por guardar", `${C} ${fmt(r.falta)}`, {pill:"Guardar"});
+  else if(r.falta<-0.004 && r.queda>=-0.004)
+    h += rpSum("", "Guardaste de más", `${C} ${fmt(-r.falta)}`, {bad:true});
+  else if(r.guardado>0.004)
+    h += rpSum("", "✓ Todo repartido", `${C} 0.00`, {ok:true});
+  }
+  $("#salTop").innerHTML = h;
+
+  /* ---- otras deudas: sin fecha o que vencen más adelante ---- */
+  const enMes=new Set(conSueldo ? r.deudas.filter(x=>x.pend>0.004).map(x=>x.d.id) : []);
+  const otras=S.debts.filter(d=>faltaDeuda(d)>0.004 && !enMes.has(d.id)).sort(ordenDeuda);
+  $("#salOtrasSec").classList.toggle("hide", !otras.length);
+  $("#salOtras").innerHTML = otras.map(d=>{
+    const v=vence(d), sep=separado(d.id);
+    return rpRow(`data-rpd="${d.id}"`, { icon:iconDeuda(d), t:esc(d.name),
+      s: (v ? "Lo siguiente " + cuandoTxt(v.fecha) : "Sin fecha")
+        + (sep>0.004 ? ` · separaste ${fmt(sep)}` : !v ? " · puedes irle separando con «Guardar plata»" : ""),
+      v:`${C} ${fmt(faltaDeuda(d))}` });
+  }).join("");
+
+  /* ---- cuentas de ahorro ---- */
+  const pend=S.debts.filter(d=>faltaDeuda(d)>0.004);
+  const tot=S.cuentas.reduce((s,c)=>s+saldoCta(c.id),0);
+  $("#salAho").innerHTML = (S.cuentas.length ? "" :
+      `<div class="rp"><span class="rp__s" style="font-size:13px">Agrega dónde guardas tu ahorro, por ejemplo Compartamos o Pichincha.</span></div>`)
+    + S.cuentas.map(c=>{
+      const sal=saldoCta(c.id), seps=pend.map(d=>({d, s:separado(d.id,c.id)})).filter(x=>x.s>0.004);
+      const libre=sal-seps.reduce((s,x)=>s+x.s,0);
+      return rpRow(`data-cta="${c.id}"`, { icon:c.icon, color:c.color, t:esc(c.name),
+        s: seps.length ? seps.map(x=>`para ${esc(x.d.name)} ${fmt(x.s)}`).join(" · ") + ` · libre ${fmt(libre)}` : "",
+        v:fmt(sal), vStyle: sal<-0.004 ? "color:var(--coral-dk)" : "" });
+    }).join("")
+    + (S.cuentas.length>1 ? rpSum("", "Total ahorrado", `${C} ${fmt(tot)}`) : "")
+    + `<button class="rp" data-cta="+"><span class="row__set">+ Agregar cuenta</span></button>`;
+
+  /* ---- movimientos de ahorro del mes (y deudas pagadas desde el ahorro) ---- */
+  const movs=[...S.ahorros.filter(a=>mk(a.date)===k).map(a=>({date:a.date, a})),
+    ...S.debts.flatMap(d=>d.pagos.filter(p=>p.cuenta && mk(p.date)===k).map(p=>({date:p.date, p, d})))]
+    .sort((x,y)=>y.date.localeCompare(x.date));
+  $("#salMovSec").classList.toggle("hide", !movs.length);
+  $("#salMovT").textContent = `Movimientos de ahorro · ${mes}`;
+  $("#salMov").innerHTML = movs.map(m=>{
+    if(m.p){ const c=ctaOf(m.p.cuenta)||{name:"tu ahorro", icon:"🏦", color:"#6b7a74"};
+      return rpRow(`data-rpd="${m.d.id}"`, { icon:c.icon, color:c.color, t:`Pagaste ${esc(m.d.name)}`,
+        s:`${dayLbl(m.date)} · desde ${esc(c.name)}`, v:"− "+fmt(m.p.amount), vStyle:"color:var(--coral-dk)" }); }
+    const a=m.a, c=ctaOf(a.cuenta)||{name:"Cuenta borrada", icon:"🏦", color:"#6b7a74"}, dep=a.tipo!=="ret";
+    const para=a.para && S.debts.find(d=>d.id===a.para);
+    return rpRow(`data-ahm="${a.id}"`, { icon:c.icon, color:c.color,
+      t: dep ? `Guardaste en ${esc(c.name)}` : `Sacaste de ${esc(c.name)}`,
+      s: [dayLbl(a.date), para ? `para ${esc(para.name)}` : "", a.de==="otra" ? "otra plata" : "", a.note ? esc(a.note) : ""]
+           .filter(Boolean).join(" · "),
+      v:(dep?"+ ":"− ")+fmt(a.amount), vStyle: dep ? "color:var(--accent-dk)" : "color:var(--coral-dk)" });
+  }).join("");
+}
+
+/* ---------- acciones de la pestaña ---------- */
+function editSueldo(){
+  const k=VM;
+  askAmount(`Tu sueldo de ${mesDe(k)}`, "Completo, lo que te llega. Se repite en los meses que siguen", sueldoDe(k),
+    v=>{ S.reparto[k] = S.reparto[k] || {}; S.reparto[k].sueldo = v; });
+}
+// fecha por defecto de un movimiento del mes k: hoy, o el día de cobro si es otro mes
+const fechaDe = k => k===mk(today()) ? today()
+  : k>mk(today()) ? iniMes(k) : isoOf(new Date(new Date(finMes(k)+"T00:00:00")-864e5));
+$("#v-sal").addEventListener("click", e=>{
+  const b=e.target.closest("[data-rp],[data-rpx],[data-rpd],[data-cta],[data-ahm]"); if(!b) return;
+  const k=VM, ds=b.dataset;
+  if(ds.rp==="sueldo") return editSueldo();
+  if(ds.rp==="ext") return openIng(null);
+  if(ds.rp==="guardar") return guardarPlata(reparto(k).falta);
+  if(ds.rp==="dia"){
+    if(k!==mk(today())){ toast(`Cuando cobres, regístralo en Registrar como Sueldo (${S.currency} ${fmt(presuDe(k))})`); return; }
+    resetTx(); txType="ingreso"; txCat="sueldo"; txPad.set(presuDe(k)); paintTx(); go("new"); return;
+  }
+  if(ds.rpx) return openIng(extrasDe(k).find(x=>x.id===ds.rpx));
+  if(ds.rpd) return openPago(S.debts.find(d=>d.id===ds.rpd));
+  if(ds.cta) return ds.cta==="+" ? openCuenta(null) : openCuenta(ctaOf(ds.cta));
+  if(ds.ahm){
+    const a=S.ahorros.find(x=>x.id===ds.ahm); if(!a) return;
+    if(!confirm(`¿Quitar este movimiento? (${a.tipo==="ret"?"sacaste":"guardaste"} ${S.currency} ${fmt(a.amount)})`)) return;
+    S.ahorros=S.ahorros.filter(x=>x!==a); save(); renderAll(); toast("Movimiento quitado");
+  }
+});
+// si no hay cuentas, primero se crea una
+function guardarPlata(monto){
+  const abre = id => openAho("dep", {amount: monto>0 ? monto : 0, cuenta:id});
+  if(!S.cuentas.length) return openCuenta(null, abre);
+  abre();
+}
+$("#salGuardar").onclick = ()=>guardarPlata(Math.max(0, reparto(VM).falta));
+$("#salSacar").onclick = ()=>{
+  if(!S.cuentas.length){ toast("Primero agrega una cuenta de ahorro"); return; }
+  openAho("ret");
+};
+
+/* ---------- hoja: guardar / sacar plata ---------- */
+const shAho=$("#shAho");
+let ahTipo="dep", ahCta=null, ahPara="", ahDe="sueldo", ahListo=false;
+const ahPad = makePad("#ahPad","#ahAmt","#ahAmtV", v=>{ $("#ahSave").disabled=!(v>0); if(ahListo) hintAho(); });
+ahListo = true;   // makePad ya dibujó una vez: desde aquí el aviso puede leer el teclado
+function openAho(tipo, o={}){
+  ahTipo=tipo; ahPara=o.para||""; ahDe="sueldo";
+  ahCta = o.cuenta || (S.cuentas[0] && S.cuentas[0].id) || null;
+  $("#ahDate").value = fechaDe(VM); $("#ahNote").value="";
+  ahPad.set(o.amount ? r2(o.amount) : 0); pintaAho(); openSheet(shAho);
+}
+function pintaAho(){
+  const dep = ahTipo==="dep";
+  $$("#ahSeg button").forEach(b=>b.classList.toggle("on", b.dataset.ah===ahTipo));
+  $("#ahSave").textContent = dep ? "Guardar" : "Sacar";
+  $("#ahSave").classList.toggle("gasto", !dep);
+  $("#ahCtaL").textContent = dep ? "¿En qué cuenta lo dejas?" : "¿De qué cuenta sale?";
+  if(ahCta && !ctaOf(ahCta)) ahCta=null;
+  renderChips($("#ahCta"), [...S.cuentas, {id:"+", name:"Nueva cuenta", icon:"＋", color:"#0ea47a"}], ahCta,
+    id=>{ if(id==="+") return openCuenta(null, nid=>{ ahCta=nid; pintaAho(); }); ahCta=id; pintaAho(); });
+  $("#ahDepBox").classList.toggle("hide", !dep);
+  if(dep){
+    const pend=S.debts.filter(d=>faltaDeuda(d)>0.004);
+    if(ahPara && !pend.find(d=>d.id===ahPara)) ahPara="";
+    $("#ahParaBox").classList.toggle("hide", !pend.length);
+    renderChips($("#ahPara"), [{id:"", name:"Ahorro", icon:"💰", color:"#0ea47a"},
+      ...pend.map(d=>({id:d.id, name:`Para ${d.name}`, icon:iconDeuda(d), color:"#6b7a74"}))], ahPara,
+      id=>{ ahPara=id; pintaAho(); });
+    renderChips($("#ahDe"), [{id:"sueldo", name:"De mi sueldo", icon:"💼", color:"#0ea47a"},
+      {id:"otra", name:"Otra plata", icon:"💵", color:"#6b7a74"}], ahDe, id=>{ ahDe=id; pintaAho(); });
+  }
+  hintAho();
+}
+function hintAho(){
+  const el=$("#ahHint"), amt=ahPad.val(), C=S.currency;
+  if(!ahCta){ el.textContent="Elige o agrega la cuenta."; return; }
+  const c=ctaOf(ahCta); if(!c){ el.textContent=""; return; }
+  if(ahTipo==="ret"){
+    el.textContent = `En ${c.name} te quedarían ${C} ${fmt(saldoCta(c.id)-amt)}. Si es para pagar una deuda, págala desde la deuda y elige esta cuenta.`;
+    return;
+  }
+  if(ahDe==="otra"){ el.textContent="No se descuenta de tu sueldo: por ejemplo, el sobrante del día a día o plata que ya tenías."; return; }
+  const k=mk($("#ahDate").value||today()), r=reparto(k), queda=r2(r.falta-amt);
+  el.textContent = !(r.ing>0) ? `Aún no pusiste tu sueldo de ${mesDe(k)}.`
+    : queda < -0.004 ? `Es ${C} ${fmt(-queda)} más de lo que te falta guardar de tu sueldo de ${mesDe(k)}.`
+    : queda > 0.004 ? `De tu sueldo de ${mesDe(k)} te quedaría ${C} ${fmt(queda)} por guardar.`
+    : `Con esto guardas todo lo que te quedaba de ${mesDe(k)} ✓`;
+}
+$("#ahSeg").onclick = e=>{ const b=e.target.closest("[data-ah]"); if(!b) return; ahTipo=b.dataset.ah; pintaAho(); };
+$("#ahDate").onchange = hintAho;
+$("#ahSave").onclick = ()=>{
+  const amt=r2(ahPad.val()); if(!(amt>0)) return;
+  const c=ctaOf(ahCta); if(!c){ toast("Elige una cuenta"); return; }
+  const dep = ahTipo==="dep", date=$("#ahDate").value||today();
+  if(!dep && amt>saldoCta(c.id)+0.004
+     && !confirm(`En ${c.name} solo tienes ${S.currency} ${fmt(saldoCta(c.id))}. ¿Anotarlo igual?`)) return;
+  const a={id:uid(), date, cuenta:c.id, amount:amt, tipo:ahTipo};
+  const note=$("#ahNote").value.trim(); if(note) a.note=note;
+  if(dep){ if(ahPara) a.para=ahPara; if(ahDe==="otra") a.de="otra"; }
+  S.ahorros.push(a); save(); closeSheet(shAho); renderAll();
+  toast(`${dep ? "Guardado" : "Anotado"} ✓  En ${c.name} tienes ${S.currency} ${fmt(saldoCta(c.id))}`);
+};
+
+/* ---------- hoja: cuenta de ahorro ---------- */
+const shCta=$("#shCta");
+let curCta=null, ctaDone=null;
+function openCuenta(c, done){
+  curCta=c||null; ctaDone=done||null;
+  $("#ctTitle").textContent = c ? "Editar cuenta" : "Nueva cuenta de ahorro";
+  $("#ctIcon").value = c ? c.icon : "🏦";
+  $("#ctName").value = c ? c.name : "";
+  $("#ctSaldo").value = c ? saldoCta(c.id) : "";
+  $("#ctHint").textContent = c ? "Si el saldo no cuadra con tu banco, pon lo que de verdad tienes y se ajusta."
+    : "Lo que ya tienes ahorrado ahí. Lo que guardes después se va sumando.";
+  $("#ctDel").classList.toggle("hide", !c);
+  openSheet(shCta);
+}
+$("#ctSave").onclick = ()=>{
+  const name=$("#ctName").value.trim();
+  if(!name){ toast("Pon dónde está la cuenta"); return; }
+  const v=parseFloat(String($("#ctSaldo").value).replace(",",".")), saldo=isFinite(v) ? r2(v) : 0;
+  let c=curCta;
+  if(!c){ c={id:uid(), name, icon:"🏦", color:PALETTE[S.cuentas.length % PALETTE.length], inicial:0}; S.cuentas.push(c); }
+  c.name=name; c.icon=$("#ctIcon").value.trim()||"🏦";
+  c.inicial = r2((c.inicial||0) + saldo - saldoCta(c.id));   // el saldo de hoy queda como lo pusiste
+  save(); closeSheet(shCta);
+  const done=ctaDone; ctaDone=null;
+  renderAll(); if(done) done(c.id);
+  toast(curCta ? "Cuenta actualizada" : `Cuenta agregada: ${name}`);
+};
+$("#ctDel").onclick = ()=>{
+  const c=curCta; if(!c) return;
+  const n=S.ahorros.filter(a=>a.cuenta===c.id).length;
+  if(!confirm(`¿Eliminar la cuenta "${c.name}"?` + (n ? `\nTambién se borran sus ${n} movimiento(s) de ahorro.` : ""))) return;
+  S.ahorros=S.ahorros.filter(a=>a.cuenta!==c.id); S.cuentas=S.cuentas.filter(x=>x!==c);
+  save(); closeSheet(shCta); renderAll(); toast("Cuenta eliminada");
+};
+
+/* ---------- hoja: otro ingreso del mes ---------- */
+const shIng=$("#shIng");
+let curIng=null;
+function openIng(x){
+  curIng=x||null;
+  $("#igTitle").textContent = `${x ? "Editar" : "Otro"} ingreso de ${mesDe(VM)}`;
+  $("#igName").value = x ? x.name : ""; $("#igAmt").value = x ? x.amount : "";
+  $("#igDel").classList.toggle("hide", !x);
+  openSheet(shIng);
+}
+$("#igSug").onclick = e=>{ const b=e.target.closest("[data-sug]"); if(b) $("#igName").value=b.dataset.sug; };
+$("#igSave").onclick = ()=>{
+  const name=$("#igName").value.trim(), v=parseFloat(String($("#igAmt").value).replace(",","."));
+  if(!name){ toast("Pon qué es (ej. Grati)"); return; }
+  if(!(v>0)){ toast("Pon el monto"); return; }
+  const r = S.reparto[VM] = S.reparto[VM] || {};
+  r.extras = r.extras || [];
+  if(curIng){ curIng.name=name; curIng.amount=r2(v); }
+  else r.extras.push({id:uid(), name, icon:"✨", amount:r2(v)});
+  save(); closeSheet(shIng); renderAll(); toast(curIng ? "Ingreso actualizado" : `${name} agregado a ${mesDe(VM)}`);
+};
+$("#igDel").onclick = ()=>{
+  if(!curIng || !confirm(`¿Quitar "${curIng.name}"?`)) return;
+  const r=S.reparto[VM]; if(r && r.extras) r.extras=r.extras.filter(x=>x!==curIng);
+  save(); closeSheet(shIng); renderAll(); toast("Ingreso quitado");
+};
+
+/* =========================================================
    Selector de mes
    ========================================================= */
 const shMonth=$("#shMonth");
@@ -2344,6 +2894,7 @@ function openMonth(){
   const set=new Set(S.txs.map(mkTx));
   set.add(mk(today())); set.add(VM);
   Object.keys(S.budgets).forEach(k=>set.add(k));
+  Object.keys(S.reparto).forEach(k=>set.add(k));
   const list=[...set].sort().reverse();
   $("#mBox").innerHTML = list.map(k=>`
     <button class="row" data-m="${k}">
@@ -2355,7 +2906,7 @@ function openMonth(){
     VM=b.dataset.m; filt=null; closeSheet(shMonth); renderAll(); };
   openSheet(shMonth);
 }
-["#monthBtn","#monthBtn0","#monthBtn2","#monthBtn3"].forEach(s=>$(s).onclick=openMonth);
+["#monthBtn","#monthBtn0","#monthBtn2","#monthBtn3","#monthBtn4"].forEach(s=>$(s).onclick=openMonth);
 const nextM = k => { let [y,m]=k.split("-").map(Number); m++; if(m>12){m=1;y++;}
                      return `${y}-${String(m).padStart(2,"0")}`; };
 $$(".mstep").forEach(b=>b.onclick=()=>{
@@ -2417,9 +2968,12 @@ $("#oCur").onclick=()=>{
   if(v&&v.trim()){ S.currency=v.trim().slice(0,4); save(); renderAll(); toast("Moneda actualizada"); }
 };
 $("#oWipe").onclick=()=>{
-  if(!confirm("¿Borrar TODOS tus movimientos, presupuestos, saldos y deudas?\nNo se puede deshacer.\n\nSugerencia: descarga primero una copia de seguridad.")) return;
+  if(!confirm("¿Borrar TODOS tus movimientos, presupuestos, saldos, deudas y ahorros?\nNo se puede deshacer.\n\nSugerencia: descarga primero una copia de seguridad.")) return;
   if(!confirm("Confirma otra vez: se borrará todo.")) return;
   const d=DEF(); d.currency=S.currency; d.catsE=S.catsE; d.catsI=S.catsI; d.methods=S.methods; d.payDay=S.payDay;
+  // las cuentas de ahorro se quedan, pero en 0; el sueldo se recuerda
+  d.cuentas=S.cuentas.map(c=>({...c, inicial:0}));
+  const su=sueldoDe(mk(today())); if(su>0) d.reparto={[mk(today())]:{sueldo:su}};
   // las categorías que eran fondos lo siguen siendo, pero empiezan de cero
   d.funds=Object.fromEntries(Object.keys(S.funds||{}).map(c=>[c,{desde:mk(today())}]));
   Object.keys(S).forEach(k=>delete S[k]); Object.assign(S,d);
@@ -2439,6 +2993,9 @@ $$("[data-xm]").forEach(e=>e.onclick=()=>closeSheet(shMonth));
 $$("[data-xc]").forEach(e=>e.onclick=()=>closeSheet(shCover));
 $$("[data-xd]").forEach(e=>e.onclick=()=>closeSheet(shDebt));
 $$("[data-xp]").forEach(e=>e.onclick=()=>closeSheet(shPay));
+$$("[data-xah]").forEach(e=>e.onclick=()=>closeSheet(shAho));
+$$("[data-xct]").forEach(e=>e.onclick=()=>{ ctaDone=null; closeSheet(shCta); });
+$$("[data-xig]").forEach(e=>e.onclick=()=>closeSheet(shIng));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape")
   $$('.sh[data-open="1"]').forEach(closeSheet); });
 
@@ -2460,7 +3017,7 @@ function renderAll(){
   ensureBudget(VM);
   $$(".mLabel").forEach(e=>e.textContent=mLabel(VM));
   $$("[data-cur]").forEach(e=>e.textContent=S.currency);
-  renderHome(); renderPlan(); renderMoves(); renderDeudas(); renderRep(); renderCfg(); renderClose(); paintTx();
+  renderHome(); renderPlan(); renderMoves(); renderDeudas(); renderSueldo(); renderRep(); renderCfg(); renderClose(); paintTx();
 }
 renderAll();
 
