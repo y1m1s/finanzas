@@ -622,7 +622,7 @@ body{overflow-x:hidden;min-height:100dvh}
       </div>
 
       <div class="sec hide" id="yapeSec">
-        <h3 class="sec__t" id="yapeT">Yapeos por anotar</h3>
+        <h3 class="sec__t" id="yapeT">Por anotar de tu correo</h3>
         <div class="card" id="yapeBox" style="overflow:hidden"></div>
       </div>
 
@@ -834,18 +834,18 @@ body{overflow-x:hidden;min-height:100dvh}
       </div>
 
       <div class="sec">
-        <h3 class="sec__t">Yape desde Gmail</h3>
+        <h3 class="sec__t">Yape y tarjeta desde Gmail</h3>
         <div class="card" style="overflow:hidden">
           <button class="opt" id="oYape"><div class="opt__b"><div class="opt__t" id="tYape">Conectar con tu Gmail</div>
             <div class="opt__s" id="nYape">—</div></div>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-          <button class="opt hide" id="oYapeBus"><div class="opt__b"><div class="opt__t">Buscar yapeos ahora</div>
+          <button class="opt hide" id="oYapeBus"><div class="opt__b"><div class="opt__t">Buscar ahora en tu correo</div>
             <div class="opt__s" id="nYapeBus">—</div></div></button>
-          <button class="opt hide" id="oYapeDes"><div class="opt__b"><div class="opt__t">Traer yapeos desde</div>
+          <button class="opt hide" id="oYapeDes"><div class="opt__b"><div class="opt__t">Traer desde</div>
             <div class="opt__s" id="nYapeDes">—</div></div>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
-        <p style="font-size:12px;color:var(--muted);margin:10px 4px 0">Tu propio programa de Google lee los correos de Yape del BCP y la app te los muestra para anotarlos con un toque.
+        <p style="font-size:12px;color:var(--muted);margin:10px 4px 0">Tu propio programa de Google lee los correos del BCP de tus yapeos y compras con tarjeta de débito, y la app te los muestra para anotarlos con un toque.
           <a href="https://github.com/y1m1s/finanzas/blob/main/gmail/LEEME.md" target="_blank" rel="noopener" style="color:var(--accent-dk);font-weight:600">Cómo instalarlo</a></p>
       </div>
 
@@ -1191,7 +1191,7 @@ const DEF = () => ({
   ahorros:[],   // movimientos de ahorro: {id,date,cuenta,amount,tipo:"dep"|"ret",para?:deudaId|fondoId,de?:"otra",note?,
                 //   dest?:métodoId, tx?:id del ingreso que creó en el día a día}
   metas:[],     // fondos del ahorro (Salud, Cumpleaños…): {id,name,icon,monto (al mes),cat (gasto al que va al usarlo),desde}
-  yape:{},      // yapeos leídos de Gmail: {desde:"AAAA-MM-DD", met, ult (ts), pend:[{id,tipo:"in"|"out",monto,nombre,fecha,op?}],
+  yape:{},      // yapeos leídos de Gmail: {desde:"AAAA-MM-DD", met, ult (ts), pend:[{id,tipo:"in"|"out",monto,nombre,fecha,op?,via?:"tarjeta"}],
                 //   hechos:{idCorreo: txId|"no"}, aprende:{"out|nombre": {type,cat}}}. La dirección y la clave van aparte (GKEY)
 });
 
@@ -1735,7 +1735,7 @@ function paintTx(){
     : (tras ? "Guardar traspaso" : (txType==="gasto"?"Guardar gasto":"Guardar ingreso"));
   $("#txDel").classList.toggle("hide", !txEdit);
   $("#txEditBar").classList.toggle("hide", !txEdit && !txImport);
-  $("#txEditT").textContent = txImport && !txEdit ? "Yapeo de tu correo: revisa y guarda" : "Estás editando un movimiento";
+  $("#txEditT").textContent = txImport && !txEdit ? "De tu correo: revisa y guarda" : "Estás editando un movimiento";
   hintTx();
 }
 /* pista bajo el monto: cuánto queda en esa categoría / método */
@@ -1797,7 +1797,7 @@ function abrirTraspaso(from,to,monto,nota){
   go("new");
 }
 $("#txCancel").onclick = ()=>{ const imp=txImport && !txEdit; resetTx();
-  if(imp){ go("home"); toast("Sigue en «Yapeos por anotar»"); } else toast("Edición cancelada"); };
+  if(imp){ go("home"); toast("Sigue en «Por anotar de tu correo»"); } else toast("Edición cancelada"); };
 $("#txSwap").onclick = ()=>{ const a=trFrom; trFrom=trTo; trTo=a; paintTx(); };
 $("#txSeg").onclick = e=>{ const b=e.target.closest("[data-t]"); if(!b) return;
   txType=b.dataset.t; txCat=null; paintTx(); };
@@ -2425,7 +2425,7 @@ function renderCfg(){
     : "Día 1: cada mes va del 1 al último día";
   $("#cfgInfo").textContent =
     `${S.txs.length} movimientos guardados en este dispositivo. ` + (gcfg()
-      ? "Solo se conecta a tu propio programa de Google, para traer tus yapeos."
+      ? "Solo se conecta a tu propio programa de Google, para traer tus yapeos y compras con tarjeta."
       : "Nada se envía a internet.");
   const g=gcfg(), Y=yp();
   $("#tYape").textContent = g ? "Gmail conectado" : "Conectar con tu Gmail";
@@ -3383,6 +3383,14 @@ function yp(){ const Y = S.yape || (S.yape={}); Y.hechos ||= {}; Y.pend ||= []; 
 function metYape(){ const Y=yp();
   if(Y.met && S.methods.some(m=>m.id===Y.met)) return Y.met;
   return (S.methods.find(m=>/yape/i.test(m.name)) || metDia()[0] || S.methods[0]).id; }
+// compras con tarjeta de débito: salen de la misma cuenta que Yape, así que van en Yape
+// (salvo que tengas una forma de pago llamada «Débito» o «BCP»; la «Tarjeta» de fábrica puede ser de crédito)
+function metDe(it){ if(it && it.via==="tarjeta"){ const t=S.methods.find(m=>/d[eé]bito|\bbcp\b/i.test(m.name)); if(t) return t.id; }
+  return metYape(); }
+// los comercios llegan en MAYÚSCULAS: «TIENDA EL SOL» → «Tienda El Sol»
+function bonito(n){ n=String(n||""); return /[a-záéíóúñ]/.test(n) ? n : n.toLowerCase().replace(/(^|[\s.\-\/])(\p{L})/gu,(x,a,b)=>a+b.toUpperCase())
+  .replace(/\b(sac|saa|sa|eirl|srl|bcp)\b/gi, x=>x.toUpperCase()); }
+function quienY(it){ return (it.via==="tarjeta" ? "En " : it.tipo==="out" ? "A " : "De ") + bonito(it.nombre||(it.via==="tarjeta"?"una tienda":"alguien")); }
 // para recordar la categoría por persona: "out|ana perez"
 function claveY(it){ return it.tipo + "|" + String(it.nombre||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
   .replace(/[^a-z ]/g," ").trim().split(/\s+/).slice(0,2).join(" "); }
@@ -3391,7 +3399,7 @@ function cuando(f){ let s=dayLbl(f.slice(0,10)); const m=f.match(/T(\d{2}):(\d{2
 function hace(ts){ const m=Math.round((Date.now()-ts)/60000);
   return m<1 ? "recién" : m<60 ? `hace ${m} min` : m<1440 ? `hace ${Math.round(m/60)} h` : dayLbl(isoOf(new Date(ts))).toLowerCase(); }
 // ¿ya hay un movimiento igual anotado a mano? (mismo día, monto y tipo, en Yape)
-function yaAnotado(it){ const ty = it.tipo==="out" ? "gasto" : "ingreso", m=metYape();
+function yaAnotado(it){ const ty = it.tipo==="out" ? "gasto" : "ingreso", m=metDe(it);
   return S.txs.some(t=>!t.yape && t.type===ty && t.method===m && t.date===it.fecha.slice(0,10) && Math.abs(t.amount-it.monto)<0.005); }
 // t = el movimiento que se anotó, o null si el usuario dijo «No»
 function marcarYapeo(id, t){
@@ -3408,15 +3416,15 @@ function anotarYapeo(id){
   if(ap && ap.type===txType && catsOf(txType).some(c=>c.id===ap.cat)) txCat=ap.cat;
   // un yapeo que te llega no es tu sueldo salvo que tú lo elijas: por defecto «Otro»
   else if(txType==="ingreso"){ const o=S.catsI.find(c=>c.id==="otroing") || S.catsI.find(c=>c.id!=="sueldo"); if(o) txCat=o.id; }
-  txMet=metYape(); txDate=it.fecha.slice(0,10);
-  txPad.set(it.monto); $("#txNote").value = ((it.tipo==="out" ? "A " : "De ") + (it.nombre||"")).trim().slice(0,70);
+  txMet=metDe(it); txDate=it.fecha.slice(0,10);
+  txPad.set(it.monto); $("#txNote").value = (it.nombre ? quienY(it) : "").slice(0,70);
   txImport=id; paintTx(); go("new");
 }
 let ypBusy=false;
 async function buscarYapeos(manual){
   const g=gcfg(); if(!g){ if(manual) toast("Primero conecta tu Gmail"); return; }
   if(ypBusy) return; ypBusy=true;
-  if(manual) toast("Buscando yapeos…");
+  if(manual) toast("Buscando en tu correo…");
   const Y=yp();
   try{
     const r = await fetch(g.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
@@ -3432,11 +3440,12 @@ async function buscarYapeos(manual){
       const it={id, tipo: m.tipo==="in" ? "in" : "out", monto:r2(+m.monto),
                 nombre:String(m.nombre||"").slice(0,50), fecha:String(m.fecha).slice(0,16)};
       if(m.op) it.op=String(m.op).slice(0,20);
+      if(m.via==="tarjeta") it.via="tarjeta";
       Y.pend.push(it); n++;
     });
     Y.pend.sort((a,b)=>b.fecha.localeCompare(a.fecha));
     Y.ult=Date.now(); save(); renderAll();
-    if(manual || n) toast(n ? `${n} ${n===1?"yapeo nuevo":"yapeos nuevos"} por anotar` : "No hay yapeos nuevos");
+    if(manual || n) toast(n ? `${n} ${n===1?"movimiento nuevo":"movimientos nuevos"} por anotar` : "No hay nada nuevo en tu correo");
   }catch(e){ if(manual) toast("No se pudo conectar con tu programa de Google"); }
   finally{ ypBusy=false; }
 }
@@ -3444,21 +3453,21 @@ function renderYape(){
   const Y=yp(), box=$("#yapeBox");
   $("#yapeSec").classList.toggle("hide", !Y.pend.length);
   if(!Y.pend.length){ box.innerHTML=""; return; }
-  $("#yapeT").textContent = `📩 Yapeos por anotar (${Y.pend.length})`;
+  $("#yapeT").textContent = `📩 Por anotar de tu correo (${Y.pend.length})`;
   box.innerHTML = Y.pend.slice(0,8).map(it=>{
-    const sale=it.tipo==="out", ap=Y.aprende[claveY(it)];
+    const sale=it.tipo==="out", card=it.via==="tarjeta", ap=Y.aprende[claveY(it)];
     const cat = ap && ap.type===(sale?"gasto":"ingreso") && catsOf(ap.type).find(c=>c.id===ap.cat);
     return `<div class="rp">
       <button data-yp="${esc(it.id)}" style="all:unset;display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer">
-        <span class="dot" style="background:${rgba(sale?"#f2643f":"#0ea47a",.16)}">${sale?"↑":"↓"}</span>
-        <span class="rp__b"><span class="rp__t" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sale?"A":"De"} ${esc(it.nombre||"alguien")}</span>
+        <span class="dot" style="background:${rgba(sale?"#f2643f":"#0ea47a",.16)}">${card?"💳":sale?"↑":"↓"}</span>
+        <span class="rp__b"><span class="rp__t" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(quienY(it))}</span>
           <span class="rp__s">${cuando(it.fecha)}${cat?` · ${cat.icon} ${esc(cat.name)}`:""}${yaAnotado(it)?` · <b style="color:var(--coral-dk)">¿ya lo anotaste?</b>`:""}</span></span>
         <span class="rp__v" style="color:${sale?"var(--ink)":"var(--accent-dk)"}">${sale?"−":"+"}${fmt(it.monto)}</span>
       </button>
       <button class="chip" data-yno="${esc(it.id)}" style="padding:5px 11px;font-size:12px">No</button>
     </div>`;
   }).join("")
-  + `<div style="padding:8px 14px 11px;font-size:12px;color:var(--muted)">Toca uno para anotarlo. «No» si ya lo anotaste o no va en tus gastos.${Y.pend.length>8?` Hay ${Y.pend.length-8} más.`:""}</div>`;
+  + `<div style="padding:8px 14px 11px;font-size:12px;color:var(--muted)">Toca uno para anotarlo. 💳 es una compra con tu tarjeta de débito. «No» si ya lo anotaste o no va en tus gastos.${Y.pend.length>8?` Hay ${Y.pend.length-8} más.`:""}</div>`;
   box.onclick = e=>{
     const a=e.target.closest("[data-yp]"); if(a) return anotarYapeo(a.dataset.yp);
     const n=e.target.closest("[data-yno]"); if(!n) return;
@@ -3482,7 +3491,7 @@ $("#oYape").onclick = ()=>{
 };
 $("#oYapeBus").onclick = ()=>buscarYapeos(true);
 $("#oYapeDes").onclick = ()=>{
-  const Y=yp(), v=(prompt("¿Desde qué fecha traigo tus yapeos? (AAAA-MM-DD)\nLos de antes no se traen, para no repetir lo que ya anotaste a mano. Como mucho 45 días atrás.", Y.desde||today())||"").trim();
+  const Y=yp(), v=(prompt("¿Desde qué fecha traigo tus yapeos y compras con tarjeta? (AAAA-MM-DD)\nLos de antes no se traen, para no repetir lo que ya anotaste a mano. Como mucho 45 días atrás.", Y.desde||today())||"").trim();
   if(!v) return;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(new Date(v+"T00:00:00"))){ alert("Escríbela así: 2026-12-20"); return; }
   Y.desde=v; save(); renderAll(); buscarYapeos(true);

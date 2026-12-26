@@ -1,11 +1,12 @@
-# Yape desde Gmail
+# Yape y tarjeta desde Gmail
 
-Cada vez que yapeas o te yapean, el BCP te manda un correo. Este pequeño programa de Google lee esos correos y la app te los muestra en **Inicio → Yapeos por anotar**. Tocas uno, revisas la categoría y guardas.
+Cada vez que yapeas, te yapean o compras con tu tarjeta de débito, el BCP te manda un correo. Este pequeño programa de Google lee esos correos y la app te los muestra en **Inicio → Por anotar de tu correo**. Tocas uno, revisas la categoría y guardas.
 
 - **Solo lee.** No borra, no mueve y no manda correos.
-- **Solo mira los correos de Yape del BCP** (`notificaciones@notificacionesbcp.com.pe` con "yapeo" en el asunto). Los demás correos no los toca.
+- **Solo mira los correos de notificaciones del BCP** (`notificaciones@notificacionesbcp.com.pe`) que hablan de un yapeo o de un consumo. Los demás correos no los toca.
 - **Corre en tu propia cuenta de Google.** Es gratis y nadie más lo ve.
-- Los pagos en efectivo no mandan correo: esos los sigues anotando a mano.
+- Las compras con tarjeta de **crédito** o en **dólares** no se traen.
+- Lo que no manda correo lo sigues anotando a mano: el efectivo y los montos chicos (el BCP avisa por correo desde S/ 10, salvo que lo cambies en sus preferencias de notificaciones).
 
 ## Instalarlo (una sola vez, en la computadora, unos 10 minutos)
 
@@ -30,7 +31,7 @@ Cada vez que yapeas o te yapean, el BCP te manda un correo. Este pequeño progra
 3. Abajo, en el **Registro de ejecución**, aparece tu clave (40 letras y números). **Cópiala**.
 
 ### 4. Pruébalo
-Elige **probar** y toca **▶ Ejecutar**. En el registro deberías ver tus últimos yapeos, con monto, nombre y fecha. Si sale `[]`, no hubo yapeos en los últimos 45 días.
+Elige **probar** y toca **▶ Ejecutar**. En el registro deberías ver cuántos correos encontró y entendió (yapeos y compras con tarjeta), y los últimos 5 con monto, nombre y fecha. Si alguno no lo entiende, el registro muestra su texto: pásaselo a quien te ayuda con la app (tapando tu nombre y números de cuenta).
 
 ### 5. Publícalo
 1. Arriba a la derecha: **Implementar → Nueva implementación**.
@@ -42,14 +43,15 @@ Elige **probar** y toca **▶ Ejecutar**. En el registro deberías ver tus últi
 
 ### 6. Conéctalo en tu iPhone
 1. Pásate la dirección y la clave al iPhone, por ejemplo en un mensaje a ti mismo. Después borra ese mensaje.
-2. En la app: **Ajustes → Yape desde Gmail → Conectar con tu Gmail**. Pega la dirección y luego la clave.
-3. Listo. La app trae los yapeos **desde hoy**, para no repetir lo que ya anotaste a mano. Si quieres traer algunos de días anteriores, usa **Traer yapeos desde** (como mucho 45 días atrás).
+2. En la app: **Ajustes → Yape y tarjeta desde Gmail → Conectar con tu Gmail**. Pega la dirección y luego la clave.
+3. Listo. La app trae los movimientos **desde hoy**, para no repetir lo que ya anotaste a mano. Si quieres traer algunos de días anteriores, usa **Traer desde** (como mucho 45 días atrás).
 
 ## Cómo se usa
-- La app busca yapeos nuevos al abrirla. También puedes tocar **Ajustes → Buscar yapeos ahora**.
-- En **Inicio → Yapeos por anotar** toca uno: se abre Registrar con el monto, la fecha, Yape y el nombre ya puestos. Elige la categoría y guarda.
-- **La app aprende:** si a una persona siempre le pagas comida, la próxima vez ya te sugiere Comida.
-- **«No»** es para un yapeo que ya anotaste a mano o que no va en tus gastos. Si la app ve uno igual ya anotado ese día, te avisa con "¿ya lo anotaste?".
+- La app busca movimientos nuevos al abrirla. También puedes tocar **Ajustes → Buscar ahora en tu correo**.
+- En **Inicio → Por anotar de tu correo** toca uno: se abre Registrar con el monto, la fecha, Yape y el nombre ya puestos. Elige la categoría y guarda.
+- Las compras con tarjeta de débito salen con 💳 y el nombre de la tienda. Se anotan en **Yape**, porque salen de la misma cuenta (si tienes una forma de pago llamada "Débito" o "BCP", van ahí).
+- **La app aprende:** si a una persona o tienda siempre le pagas comida, la próxima vez ya te sugiere Comida.
+- **«No»** es para un movimiento que ya anotaste a mano o que no va en tus gastos. Si la app ve uno igual ya anotado ese día, te avisa con "¿ya lo anotaste?".
 - Los yapeos que te llegan entran como ingreso **Otro**. Si es tu sueldo, cámbialo a Sueldo antes de guardar.
 
 ## Seguridad
@@ -61,4 +63,4 @@ Elige **probar** y toca **▶ Ejecutar**. En el registro deberías ver tus últi
 - **"La clave no coincide":** copia la clave completa otra vez.
 - **"No se pudo conectar":** revisa tu internet, que la dirección termine en `/exec` y que el acceso sea **Cualquier usuario**.
 - **Un error de permisos al ejecutar:** en `appsscript.json` borra el bloque `"oauthScopes"`, guarda y ejecuta de nuevo. Google pedirá un permiso más amplio, pero el programa sigue sin borrar ni mandar nada.
-- **Si actualizas el programa** (pegas una versión nueva del código): **Implementar → Gestionar implementaciones → ✏️ → Versión: Nueva versión → Implementar**. La dirección no cambia.
+- **Si actualizas el programa** (pegas una versión nueva del código): guarda, y luego **Implementar → Gestionar implementaciones → ✏️ → Versión: Nueva versión → Implementar**. Si no haces esto, la app sigue usando la versión anterior. La dirección y la clave no cambian.
