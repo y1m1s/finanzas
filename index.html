@@ -1275,10 +1275,12 @@ const incMet   = (k,m)=> sum(txOf(k).filter(t=>t.type==="ingreso"&&t.method===m)
 const isTr     = t => t.type==="traspaso";
 const trOutMet = (k,m)=> sum(txOf(k).filter(t=>isTr(t)&&t.from===m));
 const trInMet  = (k,m)=> sum(txOf(k).filter(t=>isTr(t)&&t.to===m));
+// plata que pasaste de un método del día a día (Yape, Efectivo…) a tu ahorro en el mes k
+const alAhorro = (k,m)=> sum(S.ahorros.filter(a=>a.tipo!=="ret" && a.from===m && mk(a.date)===k));
 // saldo disponible = inicial + ingresos - gastos + traspasos recibidos - traspasos enviados
-//                    - pagos de deudas hechos con ese método
+//                    - pagos de deudas hechos con ese método - lo que pasaste al ahorro
 const availMet = (k,m)=> iniMet(k,m) + incMet(k,m) - spentMet(k,m)
-                         + trInMet(k,m) - trOutMet(k,m) - pagoMet(k,m);
+                         + trInMet(k,m) - trOutMet(k,m) - pagoMet(k,m) - alAhorro(k,m);
 const declOf = (k,m) => (S.balances[k]||{})[m];       // undefined si no se declaró
 const conDecl = () => Object.keys(S.balances).filter(k=>Object.keys(S.balances[k]).length);
 function primerMes(){                                 // primer mes con movimientos o saldo declarado
@@ -1482,7 +1484,7 @@ function reparto(k){
     return { d, pagSue:sum(ps.filter(pagoDelSueldo)), otros:ps.filter(p=>!pagoDelSueldo(p)), pend:pendienteEn(d,k) };
   }).filter(x=>x.pagSue>0.004 || x.pend>0.004 || x.otros.length);
   const pagos=deudas.reduce((s,x)=>s+x.pagSue+x.pend,0);
-  const deps=S.ahorros.filter(a=>a.tipo!=="ret" && a.de!=="otra" && mk(a.date)===k);
+  const deps=S.ahorros.filter(a=>a.tipo!=="ret" && !a.de && mk(a.date)===k);  // solo lo que sale del sueldo
   // fondos: cada mes apartas su monto. Lo que guardes de más en un fondo cuenta como ahorro
   const metas=S.metas.filter(m=>!m.desde || m.desde<=k).map(m=>{
     const ds=deps.filter(a=>a.para===m.id), dep=sum(ds), monto=m.monto||0;
@@ -1531,7 +1533,11 @@ function diasCat(k,c){
   // en el mes actual se recorre el calendario (respeta los días de la semana en que se gasta)
   const diasSaldo = !pl ? null : k===mk(today()) ? simPlata(k,pl)[c] : pl.dias;
   const porSaldo = diasSaldo!==null && (diasPres===null || diasSaldo<diasPres);
-  return { ...cd, lim, diasPres, diasSaldo, porSaldo, dias: porSaldo ? diasSaldo : diasPres };
+  const r = { ...cd, lim, diasPres, diasSaldo, porSaldo, dias: porSaldo ? diasSaldo : diasPres };
+  /* en el mes actual: nec = días de gasto que faltan hasta el cobro; llega = alcanza hasta ese día.
+     Lo que alcance después del cobro ya es del mes siguiente: no se cuenta como fecha */
+  if(k===mk(today()) && r.dias!==null){ r.nec=diasHastaCobro(k,c); r.llega = r.dias>=r.nec; }
+  return r;
 }
 /* ---------- días de la semana en que se gasta en cada categoría ---------- */
 const diasSemana = c => S.dayDays[c] || [0,1,2,3,4,5,6];
@@ -1567,8 +1573,10 @@ function diasHastaCobro(k,c){
   let n=0; for(const f=desdeDe(k,c); f<fin; f.setDate(f.getDate()+1)) if(gastaEl(c,f)) n++;
   return n;
 }
-// qué limita los días: el saldo, el presupuesto o (sin datos de plata) nada que aclarar
-const porQue = d => d.porSaldo ? "por tu saldo" : d.diasSaldo!==null && d.diasPres!==null ? "por tu presupuesto" : "";
+// qué limita los días: el saldo, el presupuesto o (sin datos de plata, o si llega al cobro) nada que aclarar
+const porQue = d => d.llega ? "" : d.porSaldo ? "por tu saldo" : d.diasSaldo!==null && d.diasPres!==null ? "por tu presupuesto" : "";
+// "tu cobro (5 ene)" o "fin de mes"
+const cobroLbl = () => S.payDay>1 ? `tu cobro (${proxCobro().fecha})` : "fin de mes";
 /* de dónde sale la plata del día a día: saldo de cada método − lo reservado.
    arr = el saldo viene del mes anterior sin que se haya confirmado este mes */
 function plataDetalle(k,pl){
@@ -1595,8 +1603,10 @@ function hastaDe(k,c,d){
     if(gastaEl(c,f) && ++n===d.dias) return f;
   return null;
 }
-// "≈ 22 días (lun a sáb), hasta el 2 ene"
-const diasFecha = (k,c,d) => { const h=hastaDe(k,c,d), rd=resumenDias(c);
+// "≈ 22 días (lun a sáb), hasta el 2 ene". Si llega al cobro: "✓ hasta tu cobro (5 ene): 8 días (lun a sáb)"
+const diasFecha = (k,c,d) => { const rd=resumenDias(c);
+  if(d.llega) return `✓ llega a ${cobroLbl().replace(/ \(.*\)$/,"")}`;
+  const h=hastaDe(k,c,d);
   return diasTxt(d) + (rd && d.dias>0 ? ` (${rd})` : "") + (h ? `, hasta el ${diaMes(h)}` : ""); };
 /* barrita bajo cada categoría en Inicio: de hoy al cobro, llena según cuántos de los días
    de gasto que faltan hasta el cobro alcanza a cubrir */
@@ -1892,17 +1902,19 @@ function renderHome(){
     const dl = diasIds().map(id=>({c:findIn(S.catsE,id), d:diasCat(VM,id)})).filter(x=>x.d&&diasTxt(x.d));
     const pl = dl.length && plataDia(VM), pd = pl && plataDetalle(VM,pl);
     $("#bpDays").innerHTML = dl.map(({c,d})=>
-        `<div style="${d.porSaldo?"color:var(--coral-dk)":""}">${c.icon} ${esc(c.name)}: ${diasFecha(VM,c.id,d)}${porQue(d)?` (${porQue(d)})`:""}</div>`
+        `<div style="${d.llega?"color:var(--accent-dk)":d.porSaldo?"color:var(--coral-dk)":""}">${c.icon} ${esc(c.name)}: ${diasFecha(VM,c.id,d)}${porQue(d)?` (${porQue(d)})`:""}</div>`
         + lineaCobro(c.id,d)).join("")
       + (dl.length && VM===mk(today()) ? (()=>{ const pc=proxCobro();
           return `<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:400;color:var(--muted);margin:-1px 0 4px">
-            <span>Hoy ${diaMes(new Date(today()+"T00:00:00"))}</span><span>${S.payDay>1?"Cobro":"Fin de mes"} ${pc.fecha}</span></div>`; })() : "")
+            <span>Hoy ${diaMes(new Date(today()+"T00:00:00"))}</span><span>${S.payDay>1?"Cobro":"Fin de mes"} ${pc.fecha} · en ${pc.dias} ${pc.dias===1?"día":"días"}</span></div>`; })() : "")
       + (pd ? `<div style="font-weight:400;color:var(--muted);margin-top:2px">${pd.txt}</div>`
           + (pd.sinConfirmar.length ? (()=>{ const pm=MES[+prevM(VM).slice(5)-1];
               return `<div style="font-weight:400;color:var(--coral-dk)">* Viene de ${pm} sin confirmar. Si ese sobrante se fue a tus ahorros, cierra ${pm} y deja de sumarse. Si lo tienes pero es otro monto, toca ${pd.sinConfirmar.join(" o ")} arriba y corrígelo.</div>
                 <button class="chip" id="closePrev" style="display:inline-flex;margin-top:7px">Cerrar ${pm}</button>`; })() : "")
         : "")
       + cobroTxt(dl);
+    const ah=$("#bpAlAhorro");
+    if(ah) ah.onclick=()=>{ const sc=sobraCobro(VM); if(sc) pasarAlAhorro(sc.sobra); };
     const cp=$("#closePrev");
     if(cp) cp.onclick=()=>{ const p=prevM(VM);
       if(cerrarMes(p)) toast(`${cap(MES[+p.slice(5)-1])} cerrado: su sobrante ya no se suma`); };
@@ -1941,7 +1953,10 @@ function renderHome(){
   else if(filt){ const [id,ty]=filt.split("|"); list=list.filter(t=>t.cat===id&&t.type===ty); }
   // pagos de deudas hechos con plata del día a día: se ven en la lista (sin filtro)
   if(!filt) list = list.concat(S.debts.flatMap(d=>d.pagos.filter(p=>p.method && mk(p.date)===VM)
-    .map(p=>({id:"pd_"+p.id, type:"pagodeuda", amount:p.amount, date:p.date, ts:0, method:p.method, debt:d}))));
+    .map(p=>({id:"pd_"+p.id, type:"pagodeuda", amount:p.amount, date:p.date, ts:0, method:p.method, debt:d}))),
+    // lo que pasaste del día a día a tu ahorro
+    S.ahorros.filter(a=>a.tipo!=="ret" && a.from && mk(a.date)===VM)
+      .map(a=>({id:"aa_"+a.id, type:"alahorro", amount:a.amount, date:a.date, ts:0, method:a.from, aho:a})));
   list.sort((a,b)=> b.date.localeCompare(a.date) || b.ts-a.ts);
   const wrap=$("#txList"), emp=$("#txEmpty");
   if(!list.length){ wrap.innerHTML=""; emp.classList.remove("hide");
@@ -1952,7 +1967,7 @@ function renderHome(){
   wrap.innerHTML = Object.keys(gr).map(d=>{
     const dg = gr[d].filter(t=>t.type==="gasto"||t.type==="pagodeuda").reduce((s,t)=>s+t.amount,0);
     const di = gr[d].filter(t=>t.type==="ingreso").reduce((s,t)=>s+t.amount,0);
-    const dt = gr[d].filter(isTr).reduce((s,t)=>s+t.amount,0);
+    const dt = gr[d].filter(t=>isTr(t)||t.type==="alahorro").reduce((s,t)=>s+t.amount,0);
     const tot = [dg?`-${S.currency} ${fmt(dg)}`:"", di?`+${S.currency} ${fmt(di)}`:"",
                  dt?`⇄ ${S.currency} ${fmt(dt)}`:""].filter(Boolean).join("  ");
     return `<div class="day"><div class="day__t"><span>${dayLbl(d)}</span><span>${tot}</span></div>
@@ -1960,25 +1975,48 @@ function renderHome(){
   }).join("");
   wrap.onclick = e=>{
     const pd=e.target.closest("[data-pd]"); if(pd) return openPago(S.debts.find(d=>d.id===pd.dataset.pd));
+    const aa=e.target.closest("[data-aa]"); if(aa) return quitarAlAhorro(S.ahorros.find(a=>a.id===aa.dataset.aa));
     const b=e.target.closest("[data-tx]"); if(!b) return;
     const t=S.txs.find(x=>x.id===b.dataset.tx); if(t) openTx(t); };
 }
+/* pasar lo que sobra del día a día a una cuenta de ahorro: sale del método con más plata */
+function pasarAlAhorro(monto){
+  const ms=metDia().map(m=>({m, v:availMet(VM,m.id)})).sort((a,b)=>b.v-a.v);
+  const abre = id => openAho("dep", {amount:monto, cuenta:id, de: ms[0] ? "m:"+ms[0].m.id : "otra"});
+  if(!S.cuentas.length) return openCuenta(null, abre);
+  abre();
+}
+function quitarAlAhorro(a){
+  if(!a) return;
+  const c=ctaOf(a.cuenta)||{name:"tu ahorro"}, m=metOf(a.from);
+  if(!confirm(`¿Quitar este paso al ahorro?\n${S.currency} ${fmt(a.amount)} de ${m.name} a ${c.name}.\n\nVuelve a tu ${m.name} y sale de ${c.name}.`)) return;
+  S.ahorros=S.ahorros.filter(x=>x!==a); save(); renderAll(); toast("Quitado");
+}
 /* en el mes actual: cuántos días faltan para el cobro y si la plata libre alcanza hasta ese día */
+/* lo que sobra al llegar al cobro (solo en el mes actual): plata libre − lo que cuestan los días
+   de comida/pasajes que faltan hasta ese día (lo de las otras categorías ya está reservado).
+   Negativo = falta. null si no se sabe cuánta plata hay */
+function sobraCobro(k){
+  if(k!==mk(today())) return null;
+  const pl=plataDia(k); if(!pl) return null;
+  const necesita = diasIds().reduce((s,id)=>{ const cd=costoDia(k,id); return s+(cd ? diasHastaCobro(k,id)*cd.avg : 0); },0);
+  return { sobra: r2(Math.max(0,pl.libre) - necesita), necesita, pl };
+}
 function cobroTxt(dl){
   if(VM!==mk(today()) || !dl.length) return "";
-  const pc=proxCobro(), hasta = S.payDay>1 ? `tu cobro (${pc.fecha})` : `fin de mes`;
-  const pl=plataDia(VM);
-  // lo que cuestan los días de gasto que faltan hasta el cobro − la plata libre
-  const necesita = dl.reduce((s,x)=>s+diasHastaCobro(VM,x.c.id)*x.d.avg,0);
-  const falta = pl ? necesita - Math.max(0,pl.libre) : 0;
-  // categorías que no llegan al cobro (por saldo o por presupuesto)
-  const corto = dl.filter(x=>x.d.dias<diasHastaCobro(VM,x.c.id));
-  return `<div style="font-weight:400;color:var(--muted);margin-top:6px">📅 Faltan ${pc.dias} ${pc.dias===1?"día":"días"} para ${hasta}</div>`
-    + (falta>0.004
-      ? `<div style="color:var(--coral-dk)">No te alcanza hasta ${hasta}: te faltan unos ${S.currency} ${fmt(falta)}</div>`
-      : corto.length
-      ? `<div style="color:var(--coral-dk)">Tu presupuesto no llega hasta ${hasta}: ${corto.map(x=>`${esc(x.c.name.toLowerCase())} ${diasFecha(VM,x.c.id,x.d)}`).join("; ")}</div>`
-      : `<div>✓ Te alcanza hasta ${hasta}</div>`);
+  const pc=proxCobro(), hasta = cobroLbl(), C=S.currency, sc=sobraCobro(VM);
+  const corto = dl.filter(x=>!x.d.llega);   // sin saber la plata: categorías cuyo presupuesto no llega
+  return `<div style="margin-top:6px"></div>`
+    + (sc && sc.sobra < -0.004
+      ? `<div style="color:var(--coral-dk)">No te alcanza: te faltan unos ${C} ${fmt(-sc.sobra)}</div>`
+      : !sc ? (corto.length
+        ? `<div style="color:var(--coral-dk)">Tu presupuesto no llega hasta ${hasta}: ${corto.map(x=>`${esc(x.c.name.toLowerCase())} ${diasFecha(VM,x.c.id,x.d)}`).join("; ")}</div>`
+        : `<div>✓ Te alcanza hasta ${hasta}</div>`)
+      : sc.sobra > 0.5
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--accent-dk)">
+          <span>✓ Te alcanza y te sobran ${C} ${fmt(sc.sobra)}</span>
+          <button class="chip" id="bpAlAhorro" style="padding:4px 11px;font-size:12px;flex:0 0 auto">Pasar al ahorro</button></div>`
+      : `<div style="color:var(--accent-dk)">✓ Te alcanza justo</div>`);
 }
 /* Inicio: cuánto hay guardado en cada fondo y si la cuenta aparte tiene lo que debe tener */
 function renderFondos(){
@@ -2028,6 +2066,16 @@ function renderFondos(){
   };
 }
 function rowTx(t){
+  if(t.type==="alahorro"){
+    const m=metOf(t.method), c=ctaOf(t.aho.cuenta)||{name:"tu ahorro", icon:"🏦"};
+    return `<button class="tx" data-aa="${t.aho.id}">
+      <span class="tx__i" style="background:${rgba("#0ea47a",.14)}">${c.icon}
+        <b style="background:${rgba(m.color,.9)}" title="${esc(m.name)}">${m.icon}</b></span>
+      <span class="tx__b"><span class="tx__c">Al ahorro</span>
+        <span class="tx__n">${esc(m.name)} → ${esc(c.name)}</span></span>
+      <span class="tx__a tras">${S.currency} ${fmt(t.amount)}</span>
+    </button>`;
+  }
   if(t.type==="pagodeuda"){
     const m=metOf(t.method);
     return `<button class="tx" data-pd="${t.debt.id}">
@@ -2123,10 +2171,11 @@ function renderPlan(){
         ${(()=>{ const d=DIAS_CATS.includes(c.id)&&diasCat(VM,c.id); if(!d) return "";
           const t=diasFecha(VM,c.id,d), prom = d.fijo ? `${S.currency} ${fmt(d.avg)} por día (fijo)`
                                             : `prom. ${S.currency} ${fmt(d.avg)} por día`;
-          const nota = d.porSaldo
+          const nota = d.llega ? ""
+            : d.porSaldo
             ? (d.diasPres!==null ? `Limitado por tu saldo · tu presupuesto daría ${diasTxt({dias:d.diasPres})}` : "Según tu saldo disponible")
             : porQue(d) ? `Por tu presupuesto · tu saldo daría ${diasTxt({dias:d.diasSaldo})}` : "";
-          return (t ? `<span class="row__s"><span style="font-weight:600;color:${d.dias===0||d.porSaldo?"var(--coral-dk)":"var(--accent-dk)"}">${t}</span>
+          return (t ? `<span class="row__s"><span style="font-weight:600;color:${!d.llega&&(d.dias===0||d.porSaldo)?"var(--coral-dk)":"var(--accent-dk)"}">${t}</span>
             <span>${prom}</span></span>`
                     : `<span class="row__s"><span>${prom}</span></span>`)
             + (nota ? `<span class="row__s"><span style="color:${d.porSaldo?"var(--coral-dk)":"var(--muted)"}">${nota}</span></span>` : ""); })()}
@@ -2444,7 +2493,7 @@ $("#iDel").onclick = ()=>{
     Object.keys(S.moves).forEach(k=>{ S.moves[k]=S.moves[k].filter(m=>m.from!==curItem.id&&m.to!==curItem.id); });
     S.txs.forEach(t=>{ if(t.addTo===curItem.id) delete t.addTo; });
     S.metas.forEach(m=>{ if(m.cat===curItem.id) m.cat=""; }); }
-  if(curKey==="methods") S.ahorros.forEach(a=>{ if(a.dest===curItem.id) a.dest=fb; });
+  if(curKey==="methods") S.ahorros.forEach(a=>{ if(a.dest===curItem.id) a.dest=fb; if(a.from===curItem.id) a.from=fb; });
   if(curKey==="methods"){
     Object.values(S.balances).forEach(b=>delete b[curItem.id]);
     S.debts.forEach(d=>d.pagos.forEach(p=>{ if(p.method===curItem.id) p.method=fb; }));
@@ -2839,7 +2888,8 @@ function renderSueldo(){
     return rpRow(`data-ahm="${a.id}"`, { icon: meta ? meta.icon||"🐷" : c.icon, color:c.color,
       t: dep ? `Guardaste en ${esc(c.name)}` : meta ? `Usaste ${esc(meta.name)}` : `Sacaste de ${esc(c.name)}`,
       s: [dayLbl(a.date), dep && para ? `para ${esc(para.name)}` : "", !dep && meta ? `de ${esc(c.name)}` : "",
-          dest ? `a ${esc(dest.name)}` : "", a.de==="otra" ? "otra plata" : "", a.note ? esc(a.note) : ""]
+          dest ? `a ${esc(dest.name)}` : "", a.de==="otra" ? "otra plata" : "",
+          a.from ? `de ${esc(metOf(a.from).name)}` : "", a.note ? esc(a.note) : ""]
            .filter(Boolean).join(" · "),
       v:(dep?"+ ":"− ")+fmt(a.amount), vStyle: dep ? "color:var(--accent-dk)" : "color:var(--coral-dk)" });
   }).join("");
@@ -2913,7 +2963,7 @@ const verChips = (...sels) => requestAnimationFrame(()=>sels.forEach(s=>{
   const b=box.getBoundingClientRect(), r=on.getBoundingClientRect();
   if(r.left<b.left || r.right>b.right) box.scrollLeft += r.left - b.left - 12; }));
 function openAho(tipo, o={}){
-  ahTipo=tipo; ahPara=o.para||""; ahDe="sueldo";
+  ahTipo=tipo; ahPara=o.para||""; ahDe=o.de||"sueldo";
   ahDest = (metDia()[0]||{}).id || "";
   ahCat = metaOf(ahPara) ? metaOf(ahPara).cat||"" : "";
   ahCta = o.cuenta || (tipo==="ret" && ctaFondo(ahPara)) || (S.cuentas[0] && S.cuentas[0].id) || null;
@@ -2949,6 +2999,7 @@ function pintaAho(){
       ...pend.map(d=>({id:d.id, name:`Para ${d.name}`, icon:iconDeuda(d), color:"#6b7a74"}))], ahPara,
       id=>{ ahPara=id; pintaAho(); });
     renderChips($("#ahDe"), [{id:"sueldo", name:"De mi sueldo", icon:"💼", color:"#0ea47a"},
+      ...metDia().map(m=>({id:"m:"+m.id, name:`De ${m.name}`, icon:m.icon, color:m.color})),
       {id:"otra", name:"Otra plata", icon:"💵", color:"#6b7a74"}], ahDe, id=>{ ahDe=id; pintaAho(); });
   } else {
     $("#ahFonBox").classList.toggle("hide", !S.metas.length);
@@ -2984,7 +3035,9 @@ function hintAho(){
     else t += " No pasa por tu día a día." + (meta ? "" : " Si es para pagar una deuda, págala desde la deuda y elige esta cuenta.");
     el.textContent=t; return;
   }
-  if(ahDe==="otra"){ el.textContent="No se descuenta de tu sueldo: por ejemplo, el sobrante del día a día o plata que ya tenías."; return; }
+  if(ahDe==="otra"){ el.textContent="No se descuenta de tu sueldo ni de tu día a día: por ejemplo, plata que ya tenías."; return; }
+  if(ahDe.startsWith("m:")){ const m=metOf(ahDe.slice(2));
+    el.textContent=`Sale de tu ${m.name}: ahí te quedarían ${C} ${fmt(availMet(k,m.id)-amt)}.`; return; }
   const r=reparto(k);
   if(!(r.ing>0)){ el.textContent=`Aún no pusiste tu sueldo de ${mesDe(k)}.`; return; }
   const x=meta && r.metas.find(y=>y.m.id===meta.id);
@@ -3012,7 +3065,11 @@ $("#ahSave").onclick = ()=>{
   const a={id:uid(), date, cuenta:c.id, amount:amt, tipo:ahTipo};
   const note=$("#ahNote").value.trim(); if(note) a.note=note;
   let msg;
-  if(dep){ if(ahPara) a.para=ahPara; if(ahDe==="otra") a.de="otra"; }
+  if(dep){ if(ahPara) a.para=ahPara;
+    if(ahDe==="otra") a.de="otra";
+    // del día a día: baja el saldo de ese método (Yape, Efectivo…)
+    else if(ahDe.startsWith("m:") && metDia().some(m=>m.id===ahDe.slice(2))){ a.de="dia"; a.from=ahDe.slice(2);
+      msg=`Listo ✓  −${C} ${fmt(amt)} de ${metOf(a.from).name}, +${C} ${fmt(amt)} en ${c.name}`; } }
   else {
     if(meta) a.para=meta.id;
     // pasa al día a día: se anota como ingreso en ese método y, si eliges, sube el presupuesto de esa categoría
