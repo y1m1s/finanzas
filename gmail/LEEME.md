@@ -1,12 +1,13 @@
 # Yape y tarjeta desde Gmail
 
-Cada vez que yapeas, te yapean o compras con tu tarjeta de débito, el BCP te manda un correo. Este pequeño programa de Google lee esos correos y la app te los muestra en **Inicio → Por anotar de tu correo**. Tocas uno, revisas la categoría y guardas.
+Cada vez que yapeas, te yapean o compras con tu tarjeta de débito, el BCP te manda un correo, y Yape te manda otro por cada yapeo que haces desde la app Yape (aunque sea de S/ 1). Este pequeño programa de Google lee esos correos y la app te los muestra en **Inicio → Por anotar de tu correo**. Tocas uno, revisas la categoría y guardas.
 
 - **Solo lee.** No borra, no mueve y no manda correos.
-- **Solo mira los correos de notificaciones del BCP** (`notificaciones@notificacionesbcp.com.pe`) que hablan de un yapeo o de un consumo. Los demás correos no los toca.
+- **Solo mira los correos de notificaciones del BCP** (`notificaciones@notificacionesbcp.com.pe`) **y de Yape** («¡Acabas de yapear exitosamente!») que hablan de un yapeo o de un consumo. Los demás correos no los toca.
+- Si un mismo yapeo te llega por los dos lados (BCP y Yape), la app lo muestra una sola vez.
 - **Corre en tu propia cuenta de Google.** Es gratis y nadie más lo ve.
 - Las compras con tarjeta de **crédito** o en **dólares** no se traen.
-- Lo que no manda correo lo sigues anotando a mano: el efectivo y los montos chicos (el BCP avisa por correo desde S/ 10, salvo que lo cambies en sus preferencias de notificaciones).
+- Lo que no manda correo lo sigues anotando a mano: el efectivo y los yapeos chicos hechos desde la app del BCP (el BCP avisa por correo desde S/ 10, salvo que lo cambies en sus preferencias de notificaciones). Los yapeos desde la app Yape sí llegan aunque sean chicos.
 
 ## Instalarlo (una sola vez, en la computadora, unos 10 minutos)
 
@@ -31,7 +32,7 @@ Cada vez que yapeas, te yapean o compras con tu tarjeta de débito, el BCP te ma
 3. Abajo, en el **Registro de ejecución**, aparece tu clave (40 letras y números). **Cópiala**.
 
 ### 4. Pruébalo
-Elige **probar** y toca **▶ Ejecutar**. En el registro deberías ver cuántos correos encontró y entendió (yapeos y compras con tarjeta), y los últimos 5 con monto, nombre y fecha. Si alguno no lo entiende, el registro muestra su texto: pásaselo a quien te ayuda con la app (tapando tu nombre y números de cuenta).
+Elige **probar** y toca **▶ Ejecutar**. En el registro deberías ver cuántos correos encontró del BCP y de Yape, cuántos entendió (yapeos y compras con tarjeta), y los últimos 5 con monto, nombre y fecha. Si alguno no lo entiende, el registro muestra su texto: pásaselo a quien te ayuda con la app (tapando tu nombre y números de cuenta).
 
 ### 5. Publícalo
 1. Arriba a la derecha: **Implementar → Nueva implementación**.

@@ -1,14 +1,19 @@
 /**
  * Mis Finanzas · Yape desde Gmail
  *
- * Lee los correos que te manda el BCP cuando yapeas, te yapean o compras con tu
- * tarjeta de débito, y se los pasa a la app para que los anotes con un toque.
+ * Lee los correos que te mandan el BCP (yapeos que haces y recibes, compras con tu
+ * tarjeta de débito) y Yape (cada yapeo que haces desde la app Yape, aunque sea de
+ * S/ 1), y se los pasa a la app para que los anotes con un toque.
  * Solo lee: no borra, no mueve ni manda correos. Corre en tu propia cuenta de Google.
  *
  * Instalación paso a paso: gmail/LEEME.md
  */
 
-const REMITENTE = 'notificaciones@notificacionesbcp.com.pe';
+const REMITENTE = 'notificaciones@notificacionesbcp.com.pe';   // BCP
+// Yape: una dirección cuyo dominio diga «yape» o «bcp» (p. ej. …@yape.pe). «probar» muestra cuál es
+function dir_(de) { return (String(de).match(/<([^>]+)>/) || [, String(de)])[1].trim().toLowerCase(); }
+function esDeYape_(de) { return /@[^@\s>]*(yape|bcp)/i.test(dir_(de)); }
+function esDelBcp_(de) { return String(de).toLowerCase().indexOf(REMITENTE) >= 0; }
 const DIAS_MAX = 45;            // nunca busca más atrás que esto
 const ZONA = 'America/Lima';
 
@@ -39,10 +44,20 @@ function crearClave() {
 function probar() {
   const st = {};
   const movs = buscar_(null, st);
-  Logger.log('Encontré ' + st.correos + ' correos del BCP (en ' + st.hilos + ' conversaciones). Entendí ' + movs.length +
-             ': ' + st.yapeos + ' yapeos y ' + st.tarjeta + ' compras con tarjeta de débito.');
+  Logger.log('Encontré ' + st.correos + ' correos (en ' + st.hilos + ' conversaciones): ' + st.deBcp + ' del BCP y ' + st.deYape +
+             ' de Yape. Entendí ' + st.entendidos + ': ' + st.yapeos + ' yapeos y ' + st.tarjeta + ' compras con tarjeta de débito.' +
+             (st.juntados ? ' ' + st.juntados + ' yapeos llegaron por los dos lados (BCP y Yape) y se cuentan una sola vez.' : ''));
+  if (st.direccionesYape.length) Logger.log('Correos de Yape llegan desde: ' + st.direccionesYape.join(', '));
+  else {
+    const vistos = [];
+    GmailApp.search('yape newer_than:45d', 0, 30).forEach(function (h) {
+      const de = h.getMessages()[0].getFrom();
+      if (vistos.indexOf(de) < 0 && vistos.length < 5) vistos.push(de);
+    });
+    Logger.log('No encontré correos de Yape. Los que dicen «yape» llegan desde: ' + (vistos.join(' | ') || 'ninguno'));
+  }
   if (!st.correos) {
-    ['from:' + REMITENTE + ' newer_than:45d', 'from:notificacionesbcp.com.pe newer_than:45d', 'yapeo newer_than:45d']
+    ['from:' + REMITENTE + ' newer_than:45d', 'from:yape newer_than:45d', 'yapeo newer_than:45d']
       .forEach(function (q) { Logger.log('Búsqueda «' + q + '»: ' + GmailApp.search(q, 0, 50).length + ' conversaciones'); });
   }
   if (st.otros.length) Logger.log('Correos que no son yapeos ni compras (no se traen): ' + st.otros.join(' | '));
@@ -52,38 +67,79 @@ function probar() {
 
 function buscar_(desde, st) {
   st = st || {};
-  st.hilos = 0; st.correos = 0; st.yapeos = 0; st.tarjeta = 0; st.otros = [];
+  st.hilos = 0; st.correos = 0; st.deBcp = 0; st.deYape = 0; st.entendidos = 0; st.yapeos = 0; st.tarjeta = 0;
+  st.juntados = 0; st.otros = []; st.direccionesYape = [];
   const lim = new Date(Date.now() - DIAS_MAX * 864e5);
   let d = desde ? new Date(desde + 'T00:00:00') : lim;
   if (isNaN(d) || d < lim) d = lim;
   d = new Date(d.getTime() - 864e5);   // un día antes, por la zona horaria
-  // «yapeo» o «consumo» en el asunto o en el texto: yapeos y compras con tarjeta
-  const q = 'from:' + REMITENTE + ' (yapeo OR consumo) after:' + Utilities.formatDate(d, ZONA, 'yyyy/MM/dd');
+  // del BCP o de Yape, con «yapeo», «yapear» o «consumo» en el asunto o en el texto
+  const q = '(from:' + REMITENTE + ' OR from:yape) (yapeo OR yapear OR consumo) after:' + Utilities.formatDate(d, ZONA, 'yyyy/MM/dd');
   const out = [];
   const hilos = GmailApp.search(q, 0, 200);
   st.hilos = hilos.length;
   hilos.forEach(function (hilo) {
     hilo.getMessages().forEach(function (m) {
-      if (String(m.getFrom()).indexOf(REMITENTE) < 0) return;
+      const de = m.getFrom(), bcp = esDelBcp_(de), yape = !bcp && esDeYape_(de);
+      if (!bcp && !yape) return;
       st.correos++;
+      if (bcp) st.deBcp++;
+      else {
+        st.deYape++;
+        const dir = dir_(de);
+        if (st.direccionesYape.indexOf(dir) < 0 && st.direccionesYape.length < 3) st.direccionesYape.push(dir);
+      }
       const asunto = m.getSubject(), plano = m.getPlainBody();
       // primero el texto que da Gmail; si no se entiende, el HTML del correo pasado a texto
       const r = leerYapeo(asunto, plano) || leerYapeo(asunto, textoDeHtml_(m.getBody()));
       if (!r) {
         const texto = String(plano || textoDeHtml_(m.getBody()));
         // si dice «Realizaste / Recibiste un yapeo / consumo» debió entenderse: se muestra para arreglar el lector
-        if (/(Realizaste|Recibiste)\s+un\s+(yapeo|consumo)/i.test(texto)) {
+        if (/(Realizaste|Recibiste)\s+un\s+(yapeo|consumo)|Acabas\s+de\s+yapear|Te\s+yapearon|Recibiste\s+un\s+yape/i.test(texto)) {
           if (!st.noEntendido) st.noEntendido = { asunto: asunto, texto: texto.slice(0, 900) };
         } else if (st.otros.length < 6 && st.otros.indexOf(asunto) < 0) st.otros.push(asunto);
         return;
       }
-      if (r.via === 'tarjeta') st.tarjeta++; else st.yapeos++;
+      st.entendidos++;
       r.id = m.getId();
+      r.fuente = bcp ? 'bcp' : 'yape';
+      r.llego = m.getDate().getTime();
       if (!r.fecha) r.fecha = Utilities.formatDate(m.getDate(), ZONA, "yyyy-MM-dd'T'HH:mm");
       out.push(r);
     });
   });
-  return out.sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+  const movs = juntar_(out);
+  st.juntados = out.length - movs.length;
+  movs.forEach(function (r) { if (r.via === 'tarjeta') st.tarjeta++; else st.yapeos++; });
+  return movs.sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+}
+
+/* Un mismo yapeo puede llegar por el BCP y por Yape: mismo tipo y monto, con menos de 5 minutos de
+   diferencia, uno de cada lado. Queda uno solo, con el id del correo que llegó primero (así no cambia
+   aunque el otro llegue después), el del otro en «otros» y los datos que falten tomados del otro. */
+function juntar_(lista) {
+  const min = function (f) { const x = String(f).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    return x ? Date.UTC(+x[1], +x[2] - 1, +x[3], +x[4], +x[5]) / 60000 : NaN; };
+  const fuera = {};
+  lista.forEach(function (a, i) {
+    if (fuera[i] || a.via) return;
+    lista.forEach(function (b, j) {
+      if (j <= i || fuera[j] || fuera[i] || b.via || a.fuente === b.fuente || a.tipo !== b.tipo || a.monto !== b.monto) return;
+      if (!(Math.abs(min(a.fecha) - min(b.fecha)) <= 5)) return;
+      const primero = a.llego <= b.llego ? a : b, otro = primero === a ? b : a;
+      if (!primero.nombre && otro.nombre) primero.nombre = otro.nombre;
+      if (!primero.op && otro.op) primero.op = otro.op;
+      primero.otros = (primero.otros || []).concat(otro.id);
+      fuera[primero === a ? j : i] = true;
+    });
+  });
+  return lista.filter(function (x, i) { return !fuera[i]; }).map(function (x) {
+    const r = { id: x.id, tipo: x.tipo, monto: x.monto, nombre: x.nombre, fecha: x.fecha };
+    if (x.op) r.op = x.op;
+    if (x.via) r.via = x.via;
+    if (x.otros) r.otros = x.otros;
+    return r;
+  });
 }
 
 /* ---------- lector del correo (se prueba también fuera de Google) ---------- */
@@ -105,6 +161,13 @@ function leerYapeo(asunto, cuerpo) {
   } else if ((m = t.match(new RegExp('Realizaste\\s+un\\s+yapeo[^.]{0,60}?\\s+de\\s+' + S_, 'i')))) {
     tipo = 'out'; monto = num(m[1]);
     nombre = campo_(t, 'Enviado a');
+  } else if (/Acabas\s+de\s+yapear/i.test(t)) {
+    // correo de Yape: «Monto de yapeo* S/ 4.00 … Nombre del Beneficiario …»
+    tipo = 'out';
+    m = t.match(new RegExp('Monto\\s+de\\s+yapeo\\*?\\s*:?\\s*' + S_, 'i'));
+    monto = m ? num(m[1]) : 0;
+    nombre = campo_(t, 'Nombre del Beneficiario');
+    if (/^\s*(N[º°o]\.?|N[úu]mero|Celular|Fecha|Monto|Yapero)(\s|$)/i.test(nombre || '')) nombre = '';   // vino vacío
   } else if ((m = t.match(new RegExp('Realizaste\\s+un\\s+consumo\\s+de\\s+' + S_ + '\\s+con\\s+tu\\s+Tarjeta\\s+de\\s+D[ée]bito', 'i')))) {
     // compra con tarjeta de débito: sale de la misma cuenta. Las de crédito o en dólares no se traen
     tipo = 'out'; via = 'tarjeta'; monto = num(m[1]);
@@ -120,13 +183,14 @@ function leerYapeo(asunto, cuerpo) {
   if (!(monto > 0)) return null;
   const r = { tipo: tipo, monto: monto, nombre: limpia_(nombre) };
   if (via) r.via = via;
-  const f = t.match(/Fecha\s+y\s+hora\s*:?\s*(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})\s*[-–—,]?\s*(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?/i);
+  // «15 de diciembre de 2026 - 04:25 PM» (BCP) o «26 diciembre 2026 - 09:36 a. m.» (Yape)
+  const f = t.match(/Fecha\s+y\s+hora(?:\s+de\s+la\s+operaci[óo]n)?\s*:?\s*(\d{1,2})\s+(?:de\s+)?([a-záéíóú]+)\s+(?:de\s+)?(\d{4})\s*[-–—,]?\s*(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?/i);
   if (f && MESES_[f[2].toLowerCase()]) {
     let h = +f[4] % 12; if (f[6].toLowerCase() === 'p') h += 12;
     const dos = function (n) { return (n < 10 ? '0' : '') + n; };
     r.fecha = f[3] + '-' + dos(MESES_[f[2].toLowerCase()]) + '-' + dos(+f[1]) + 'T' + dos(h) + ':' + f[5];
   }
-  const op = t.match(/N[úu]mero\s+de\s+operaci[óo]n\s*:?\s*[\[<(]?\s*(\d{4,})/i);
+  const op = t.match(/(?:N[úu]mero|N[º°o]\.?)\s+de\s+operaci[óo]n\s*:?\s*[\[<(]?\s*(\d{4,})/i);
   if (op) r.op = op[1];
   return r;
 }
@@ -139,7 +203,9 @@ function campo_(t, etiqueta, alInicio) {
   return m ? m[1] : '';
 }
 function limpia_(s) {
-  return String(s || '').replace(/\*+[\d* ]*/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim().slice(0, 50);
+  return String(s || '').replace(/\*+[\d* ]*/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim()
+    .replace(/\s+SOCIEDAD\s+AN[OÓ]NIMA\s+C(?:ERRADA)?\.?$/i, ' SAC').replace(/\s+SOCIEDAD\s+AN[OÓ]NIMA\s+ABIERTA\.?$/i, ' SAA')
+    .replace(/\s+SOCIEDAD\s+AN[OÓ]NIMA\.?$/i, ' SA').slice(0, 50);
 }
 
 /* el HTML del correo pasado a texto: celdas separadas por tabulación y filas por salto de línea */
@@ -164,4 +230,4 @@ function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-if (typeof module !== 'undefined') module.exports = { leerYapeo: leerYapeo };
+if (typeof module !== 'undefined') module.exports = { leerYapeo: leerYapeo, juntar_: juntar_, esDeYape_: esDeYape_ };

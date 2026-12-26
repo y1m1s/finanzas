@@ -3435,7 +3435,9 @@ async function buscarYapeos(manual){
     (Array.isArray(d.movs) ? d.movs : []).forEach(m=>{
       if(!m || !m.id || !(+m.monto>0) || !/^\d{4}-\d{2}-\d{2}/.test(m.fecha||"")) return;
       const id=String(m.id);
-      if(Y.hechos[id] || Y.pend.some(x=>x.id===id)) return;
+      // un yapeo que llegó por el BCP y por Yape trae el id del otro correo en «otros»
+      const ids=[id].concat(Array.isArray(m.otros) ? m.otros.map(String) : []);
+      if(ids.some(k=>Y.hechos[k] || Y.pend.some(x=>x.id===k))) return;
       if(Y.desde && m.fecha.slice(0,10) < Y.desde) return;
       const it={id, tipo: m.tipo==="in" ? "in" : "out", monto:r2(+m.monto),
                 nombre:String(m.nombre||"").slice(0,50), fecha:String(m.fecha).slice(0,16)};
