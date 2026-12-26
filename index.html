@@ -530,7 +530,7 @@ body{overflow-x:hidden;min-height:100dvh}
       </div>
 
       <div class="editbar hide" id="txEditBar">
-        <span>Estás editando un movimiento</span>
+        <span id="txEditT">Estás editando un movimiento</span>
         <button id="txCancel">Cancelar</button>
       </div>
 
@@ -619,6 +619,11 @@ body{overflow-x:hidden;min-height:100dvh}
           <div><div class="mini__l"><b style="background:var(--ink)"></b>Balance</div>
                <div class="mini__v" id="hBal">0.00</div></div>
         </div>
+      </div>
+
+      <div class="sec hide" id="yapeSec">
+        <h3 class="sec__t" id="yapeT">Yapeos por anotar</h3>
+        <div class="card" id="yapeBox" style="overflow:hidden"></div>
       </div>
 
       <div class="sec">
@@ -826,6 +831,22 @@ body{overflow-x:hidden;min-height:100dvh}
             <div class="opt__s" id="nPay">—</div></div>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
+      </div>
+
+      <div class="sec">
+        <h3 class="sec__t">Yape desde Gmail</h3>
+        <div class="card" style="overflow:hidden">
+          <button class="opt" id="oYape"><div class="opt__b"><div class="opt__t" id="tYape">Conectar con tu Gmail</div>
+            <div class="opt__s" id="nYape">—</div></div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          <button class="opt hide" id="oYapeBus"><div class="opt__b"><div class="opt__t">Buscar yapeos ahora</div>
+            <div class="opt__s" id="nYapeBus">—</div></div></button>
+          <button class="opt hide" id="oYapeDes"><div class="opt__b"><div class="opt__t">Traer yapeos desde</div>
+            <div class="opt__s" id="nYapeDes">—</div></div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:10px 4px 0">Tu propio programa de Google lee los correos de Yape del BCP y la app te los muestra para anotarlos con un toque.
+          <a href="https://github.com/y1m1s/finanzas/blob/main/gmail/LEEME.md" target="_blank" rel="noopener" style="color:var(--accent-dk);font-weight:600">Cómo instalarlo</a></p>
       </div>
 
       <div class="sec">
@@ -1170,6 +1191,8 @@ const DEF = () => ({
   ahorros:[],   // movimientos de ahorro: {id,date,cuenta,amount,tipo:"dep"|"ret",para?:deudaId|fondoId,de?:"otra",note?,
                 //   dest?:métodoId, tx?:id del ingreso que creó en el día a día}
   metas:[],     // fondos del ahorro (Salud, Cumpleaños…): {id,name,icon,monto (al mes),cat (gasto al que va al usarlo),desde}
+  yape:{},      // yapeos leídos de Gmail: {desde:"AAAA-MM-DD", met, ult (ts), pend:[{id,tipo:"in"|"out",monto,nombre,fecha,op?}],
+                //   hechos:{idCorreo: txId|"no"}, aprende:{"out|nombre": {type,cat}}}. La dirección y la clave van aparte (GKEY)
 });
 
 let S;
@@ -1656,6 +1679,7 @@ function makePad(mountSel, amtSel, valSel, onChange){
    HOJA: NUEVO / EDITAR MOVIMIENTO
    ========================================================= */
 let txType="gasto", txCat=null, txMet=(metDia()[0]||S.methods[0]).id, txDate=today(), txEdit=null;
+let txImport=null;   // id del correo de Yape que se está anotando
 let txAdd=null;   // ingreso: categoría de gasto cuyo presupuesto sube con este monto
 const otherMet = id => (S.methods.find(m=>m.id!==id) || S.methods[0]).id;
 let trFrom=S.methods[0].id, trTo=otherMet(S.methods[0].id);
@@ -1710,7 +1734,8 @@ function paintTx(){
   $("#txSave").textContent = txEdit ? "Guardar cambios"
     : (tras ? "Guardar traspaso" : (txType==="gasto"?"Guardar gasto":"Guardar ingreso"));
   $("#txDel").classList.toggle("hide", !txEdit);
-  $("#txEditBar").classList.toggle("hide", !txEdit);
+  $("#txEditBar").classList.toggle("hide", !txEdit && !txImport);
+  $("#txEditT").textContent = txImport && !txEdit ? "Yapeo de tu correo: revisa y guarda" : "Estás editando un movimiento";
   hintTx();
 }
 /* pista bajo el monto: cuánto queda en esa categoría / método */
@@ -1751,7 +1776,7 @@ function hintTx(){
   }
 }
 function resetTx(){
-  txEdit=null; txType="gasto"; txCat=null; txMet=(metDia()[0]||S.methods[0]).id; txDate=today(); txAdd=null;
+  txEdit=null; txImport=null; txType="gasto"; txCat=null; txMet=(metDia()[0]||S.methods[0]).id; txDate=today(); txAdd=null;
   trFrom=S.methods[0].id; trTo=otherMet(S.methods[0].id);
   txPad.set(0); $("#txNote").value=""; paintTx();
 }
@@ -1771,7 +1796,8 @@ function abrirTraspaso(from,to,monto,nota){
   txPad.set(Math.round(monto*100)/100); $("#txNote").value=nota||"";
   go("new");
 }
-$("#txCancel").onclick = ()=>{ resetTx(); toast("Edición cancelada"); };
+$("#txCancel").onclick = ()=>{ const imp=txImport && !txEdit; resetTx();
+  if(imp){ go("home"); toast("Sigue en «Yapeos por anotar»"); } else toast("Edición cancelada"); };
 $("#txSwap").onclick = ()=>{ const a=trFrom; trFrom=trTo; trTo=a; paintTx(); };
 $("#txSeg").onclick = e=>{ const b=e.target.closest("[data-t]"); if(!b) return;
   txType=b.dataset.t; txCat=null; paintTx(); };
@@ -1813,9 +1839,12 @@ $("#txSave").onclick = ()=>{
   }
   // si vino de tu ahorro (pasaste plata de un fondo), lo sacado del ahorro cambia igual
   if(txEdit && txEdit.ahorro){ const a=S.ahorros.find(x=>x.id===txEdit.ahorro); if(a){ a.amount=amt; a.date=txDate; } }
+  // venía de un correo de Yape: sale de «por anotar» y la app recuerda la categoría para esa persona
+  const deYape = txImport && !txEdit;
+  if(deYape) marcarYapeo(txImport, S.txs[S.txs.length-1]);
   const wasEdit = !!txEdit;
   save(); VM = mk(txDate); resetTx(); renderAll();
-  if(wasEdit) go("home");
+  if(wasEdit || deYape) go("home");
   if(esGasto && excCat(kG,cG) > excAntes+0.004) cubrir(kG,cG);
 };
 $("#txDel").onclick = ()=>{
@@ -2395,7 +2424,16 @@ function renderCfg(){
     ? `Día ${S.payDay}: cada mes va del ${S.payDay} al ${S.payDay-1} del mes siguiente`
     : "Día 1: cada mes va del 1 al último día";
   $("#cfgInfo").textContent =
-    `${S.txs.length} movimientos guardados en este dispositivo. Nada se envía a internet.`;
+    `${S.txs.length} movimientos guardados en este dispositivo. ` + (gcfg()
+      ? "Solo se conecta a tu propio programa de Google, para traer tus yapeos."
+      : "Nada se envía a internet.");
+  const g=gcfg(), Y=yp();
+  $("#tYape").textContent = g ? "Gmail conectado" : "Conectar con tu Gmail";
+  $("#nYape").textContent = g ? "Toca para desconectar" : "Pega la dirección y la clave de tu programa de Google";
+  $("#oYapeBus").classList.toggle("hide", !g);
+  $("#oYapeDes").classList.toggle("hide", !g);
+  $("#nYapeBus").textContent = Y.ult ? `Última búsqueda: ${hace(Y.ult)}` : "Todavía no buscó";
+  $("#nYapeDes").textContent = Y.desde ? `${diaMes(new Date(Y.desde+"T00:00:00"))}: los de antes no se traen` : "—";
 }
 
 /* =========================================================
@@ -3292,6 +3330,8 @@ $("#oWipe").onclick=()=>{
   const d=DEF(); d.currency=S.currency; d.catsE=S.catsE; d.catsI=S.catsI; d.methods=S.methods; d.payDay=S.payDay;
   // las cuentas de ahorro se quedan, pero en 0; el sueldo se recuerda
   d.cuentas=S.cuentas.map(c=>({...c, inicial:0})); d.metas=S.metas.map(m=>({...m, desde:mk(today())}));
+  // los yapeos ya leídos no vuelven a aparecer; desde hoy se traen los nuevos
+  d.yape={desde:today(), met:yp().met, hechos:yp().hechos, aprende:yp().aprende, pend:[]};
   const su=sueldoDe(mk(today())); if(su>0) d.reparto={[mk(today())]:{sueldo:su}};
   // las categorías que eran fondos lo siguen siendo, pero empiezan de cero
   d.funds=Object.fromEntries(Object.keys(S.funds||{}).map(c=>[c,{desde:mk(today())}]));
@@ -3332,14 +3372,134 @@ $$(".nav [data-v]").forEach(b=>b.onclick=()=>{
 });
 
 /* ---------- render global ---------- */
+/* =========================================================
+   YAPE DESDE GMAIL: tu programa de Google lee los correos del BCP
+   y aquí se anotan con un toque. Dirección y clave van fuera de S
+   (no salen en la copia de seguridad ni en el CSV)
+   ========================================================= */
+function gkey(){ return "finanzas.gmail"; }
+function gcfg(){ try{ const g=JSON.parse(localStorage.getItem(gkey())); return g && g.url && g.clave ? g : null; }catch(e){ return null; } }
+function yp(){ const Y = S.yape || (S.yape={}); Y.hechos ||= {}; Y.pend ||= []; Y.aprende ||= {}; return Y; }
+function metYape(){ const Y=yp();
+  if(Y.met && S.methods.some(m=>m.id===Y.met)) return Y.met;
+  return (S.methods.find(m=>/yape/i.test(m.name)) || metDia()[0] || S.methods[0]).id; }
+// para recordar la categoría por persona: "out|ana perez"
+function claveY(it){ return it.tipo + "|" + String(it.nombre||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/[^a-z ]/g," ").trim().split(/\s+/).slice(0,2).join(" "); }
+function cuando(f){ let s=dayLbl(f.slice(0,10)); const m=f.match(/T(\d{2}):(\d{2})/);
+  if(m){ const h=+m[1]; s+=`, ${(h%12)||12}:${m[2]} ${h<12?"a. m.":"p. m."}`; } return s; }
+function hace(ts){ const m=Math.round((Date.now()-ts)/60000);
+  return m<1 ? "recién" : m<60 ? `hace ${m} min` : m<1440 ? `hace ${Math.round(m/60)} h` : dayLbl(isoOf(new Date(ts))).toLowerCase(); }
+// ¿ya hay un movimiento igual anotado a mano? (mismo día, monto y tipo, en Yape)
+function yaAnotado(it){ const ty = it.tipo==="out" ? "gasto" : "ingreso", m=metYape();
+  return S.txs.some(t=>!t.yape && t.type===ty && t.method===m && t.date===it.fecha.slice(0,10) && Math.abs(t.amount-it.monto)<0.005); }
+// t = el movimiento que se anotó, o null si el usuario dijo «No»
+function marcarYapeo(id, t){
+  const Y=yp(), it=Y.pend.find(x=>x.id===id);
+  Y.hechos[id] = t ? t.id : "no";
+  Y.pend = Y.pend.filter(x=>x.id!==id);
+  if(t){ t.yape=id; if(it && !isTr(t)) Y.aprende[claveY(it)] = {type:t.type, cat:t.cat}; }
+}
+function anotarYapeo(id){
+  const it=yp().pend.find(x=>x.id===id); if(!it) return;
+  resetTx();
+  txType = it.tipo==="out" ? "gasto" : "ingreso";
+  const ap=yp().aprende[claveY(it)];
+  if(ap && ap.type===txType && catsOf(txType).some(c=>c.id===ap.cat)) txCat=ap.cat;
+  // un yapeo que te llega no es tu sueldo salvo que tú lo elijas: por defecto «Otro»
+  else if(txType==="ingreso"){ const o=S.catsI.find(c=>c.id==="otroing") || S.catsI.find(c=>c.id!=="sueldo"); if(o) txCat=o.id; }
+  txMet=metYape(); txDate=it.fecha.slice(0,10);
+  txPad.set(it.monto); $("#txNote").value = ((it.tipo==="out" ? "A " : "De ") + (it.nombre||"")).trim().slice(0,70);
+  txImport=id; paintTx(); go("new");
+}
+let ypBusy=false;
+async function buscarYapeos(manual){
+  const g=gcfg(); if(!g){ if(manual) toast("Primero conecta tu Gmail"); return; }
+  if(ypBusy) return; ypBusy=true;
+  if(manual) toast("Buscando yapeos…");
+  const Y=yp();
+  try{
+    const r = await fetch(g.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+                                  body:JSON.stringify({clave:g.clave, desde:Y.desde||today()})});
+    const d = await r.json();
+    if(!d || !d.ok){ if(manual) toast(d && d.error==="clave" ? "La clave no coincide con la de tu programa de Google" : "Tu programa de Google respondió con un error"); return; }
+    let n=0;
+    (Array.isArray(d.movs) ? d.movs : []).forEach(m=>{
+      if(!m || !m.id || !(+m.monto>0) || !/^\d{4}-\d{2}-\d{2}/.test(m.fecha||"")) return;
+      const id=String(m.id);
+      if(Y.hechos[id] || Y.pend.some(x=>x.id===id)) return;
+      if(Y.desde && m.fecha.slice(0,10) < Y.desde) return;
+      const it={id, tipo: m.tipo==="in" ? "in" : "out", monto:r2(+m.monto),
+                nombre:String(m.nombre||"").slice(0,50), fecha:String(m.fecha).slice(0,16)};
+      if(m.op) it.op=String(m.op).slice(0,20);
+      Y.pend.push(it); n++;
+    });
+    Y.pend.sort((a,b)=>b.fecha.localeCompare(a.fecha));
+    Y.ult=Date.now(); save(); renderAll();
+    if(manual || n) toast(n ? `${n} ${n===1?"yapeo nuevo":"yapeos nuevos"} por anotar` : "No hay yapeos nuevos");
+  }catch(e){ if(manual) toast("No se pudo conectar con tu programa de Google"); }
+  finally{ ypBusy=false; }
+}
+function renderYape(){
+  const Y=yp(), box=$("#yapeBox");
+  $("#yapeSec").classList.toggle("hide", !Y.pend.length);
+  if(!Y.pend.length){ box.innerHTML=""; return; }
+  $("#yapeT").textContent = `📩 Yapeos por anotar (${Y.pend.length})`;
+  box.innerHTML = Y.pend.slice(0,8).map(it=>{
+    const sale=it.tipo==="out", ap=Y.aprende[claveY(it)];
+    const cat = ap && ap.type===(sale?"gasto":"ingreso") && catsOf(ap.type).find(c=>c.id===ap.cat);
+    return `<div class="rp">
+      <button data-yp="${esc(it.id)}" style="all:unset;display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer">
+        <span class="dot" style="background:${rgba(sale?"#f2643f":"#0ea47a",.16)}">${sale?"↑":"↓"}</span>
+        <span class="rp__b"><span class="rp__t" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sale?"A":"De"} ${esc(it.nombre||"alguien")}</span>
+          <span class="rp__s">${cuando(it.fecha)}${cat?` · ${cat.icon} ${esc(cat.name)}`:""}${yaAnotado(it)?` · <b style="color:var(--coral-dk)">¿ya lo anotaste?</b>`:""}</span></span>
+        <span class="rp__v" style="color:${sale?"var(--ink)":"var(--accent-dk)"}">${sale?"−":"+"}${fmt(it.monto)}</span>
+      </button>
+      <button class="chip" data-yno="${esc(it.id)}" style="padding:5px 11px;font-size:12px">No</button>
+    </div>`;
+  }).join("")
+  + `<div style="padding:8px 14px 11px;font-size:12px;color:var(--muted)">Toca uno para anotarlo. «No» si ya lo anotaste o no va en tus gastos.${Y.pend.length>8?` Hay ${Y.pend.length-8} más.`:""}</div>`;
+  box.onclick = e=>{
+    const a=e.target.closest("[data-yp]"); if(a) return anotarYapeo(a.dataset.yp);
+    const n=e.target.closest("[data-yno]"); if(!n) return;
+    marcarYapeo(n.dataset.yno, null); save(); renderAll(); toast("Listo: ese no se anota");
+  };
+}
+$("#oYape").onclick = ()=>{
+  if(gcfg()){
+    if(!confirm("¿Desconectar tu Gmail?\nLo que ya anotaste se queda.")) return;
+    localStorage.removeItem(gkey()); renderAll(); toast("Gmail desconectado"); return;
+  }
+  const url=(prompt("Pega la dirección de tu programa de Google (empieza con https://script.google.com/):","")||"").trim();
+  if(!url) return;
+  if(!/^https:\/\/script\.google\.com\/\S+$/.test(url)){ alert("Esa dirección no es de tu programa de Google. Debe empezar con https://script.google.com/"); return; }
+  const clave=(prompt("Pega tu clave (la que mostró «crearClave»):","")||"").trim();
+  if(!clave) return;
+  if(clave.length<16){ alert("La clave está incompleta. Cópiala entera."); return; }
+  localStorage.setItem(gkey(), JSON.stringify({url, clave}));
+  const Y=yp(); if(!Y.desde) Y.desde=today(); Y.met=metYape();
+  save(); renderAll(); buscarYapeos(true);
+};
+$("#oYapeBus").onclick = ()=>buscarYapeos(true);
+$("#oYapeDes").onclick = ()=>{
+  const Y=yp(), v=(prompt("¿Desde qué fecha traigo tus yapeos? (AAAA-MM-DD)\nLos de antes no se traen, para no repetir lo que ya anotaste a mano. Como mucho 45 días atrás.", Y.desde||today())||"").trim();
+  if(!v) return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(new Date(v+"T00:00:00"))){ alert("Escríbela así: 2026-12-20"); return; }
+  Y.desde=v; save(); renderAll(); buscarYapeos(true);
+};
+
 function renderAll(){
   memo = {};
   ensureBudget(VM);
   $$(".mLabel").forEach(e=>e.textContent=mLabel(VM));
   $$("[data-cur]").forEach(e=>e.textContent=S.currency);
-  renderHome(); renderPlan(); renderMoves(); renderDeudas(); renderSueldo(); renderRep(); renderCfg(); renderClose(); paintTx();
+  renderHome(); renderYape(); renderPlan(); renderMoves(); renderDeudas(); renderSueldo(); renderRep(); renderCfg(); renderClose(); paintTx();
 }
 renderAll();
+// yapeos de Gmail: al abrir la app y al volver a ella (cada 3 minutos como mucho)
+if(gcfg()) setTimeout(()=>buscarYapeos(false), 600);
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState==="visible" && gcfg() && Date.now()-(yp().ult||0) > 3*60e3) buscarYapeos(false); });
 
 // al girar el teléfono cambia el ancho: se repinta la etiqueta del mes
 let rzT; addEventListener("resize", ()=>{ clearTimeout(rzT); rzT=setTimeout(renderAll,150); });
