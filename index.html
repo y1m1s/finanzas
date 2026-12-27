@@ -1232,6 +1232,9 @@ const diaMes = d => `${d.getDate()} ${MES3[d.getMonth()]}`;
 // fechas que abarca el mes k según el día de cobro, ej. "5 nov – 4 dic"
 const rango = k => { const [y,m]=k.split("-").map(Number), pd=S.payDay||1;
   return `${diaMes(new Date(y,m-1,pd))} – ${diaMes(new Date(y,m,pd-1))}`; };
+/* el día de cobro también se paga con la plata del mes que termina: el sueldo suele llegar en la
+   tarde o al día siguiente. Con día de cobro 1 (sin día de cobro propio) no se cuenta */
+const cubreCobro = () => (S.payDay||1) > 1;
 // próximo día de cobro (con día 1: el inicio del mes que viene) y cuántos días faltan desde hoy
 function proxCobro(){
   const t=new Date(today()+"T00:00:00"), pd=S.payDay||1;
@@ -1575,6 +1578,8 @@ function resumenDias(c){
   return s==="0,1,2,3,4,5,6" ? "" : s==="1,2,3,4,5,6" ? "lun a sáb" : s==="1,2,3,4,5" ? "lun a vie"
     : diasSemana(c).map(w=>["dom","lun","mar","mié","jue","vie","sáb"][w]).join(", ");
 }
+// si con lo fijado por día falta menos que esto para el último día, se cuenta como que alcanza justo
+const JUSTO = 1;
 /* plata libre del mes actual recorriendo el calendario desde hoy: cada día cuesta lo de las
    categorías que se gastan ese día de la semana. Devuelve cuántos de sus días cubre cada una */
 function simPlata(k,pl){
@@ -1585,21 +1590,21 @@ function simPlata(k,pl){
   for(let g=0; g<800; g++){
     const hoyCats=cats.filter(x=>gastaEl(x.id,f) && !(g===0 && x.ya));
     const costo=hoyCats.reduce((s,x)=>s+x.cd.avg,0);
-    if(costo>0){ if(resto+1e-9<costo) break; resto-=costo; hoyCats.forEach(x=>cnt[x.id]++); }
+    if(costo>0){ if(resto+JUSTO+1e-9<costo) break; resto-=costo; hoyCats.forEach(x=>cnt[x.id]++); }
     f.setDate(f.getDate()+1);
   }
   return memo[key]=cnt;
 }
-// días de gasto de c que faltan cubrir hasta el día antes del cobro
+// días de gasto de c que faltan cubrir hasta el cobro (incluido el día de cobro: ver cubreCobro)
 function diasHastaCobro(k,c){
-  const fin=hoyD(); fin.setDate(fin.getDate()+proxCobro().dias);
+  const fin=hoyD(); fin.setDate(fin.getDate()+proxCobro().dias+(cubreCobro()?1:0));
   let n=0; for(const f=desdeDe(k,c); f<fin; f.setDate(f.getDate()+1)) if(gastaEl(c,f)) n++;
   return n;
 }
 // qué limita los días: el saldo, el presupuesto o (sin datos de plata, o si llega al cobro) nada que aclarar
 const porQue = d => d.llega ? "" : d.porSaldo ? "por tu saldo" : d.diasSaldo!==null && d.diasPres!==null ? "por tu presupuesto" : "";
 // "tu cobro (5 ene)" o "fin de mes"
-const cobroLbl = () => S.payDay>1 ? `tu cobro (${proxCobro().fecha})` : "fin de mes";
+const cobroLbl = () => S.payDay>1 ? `tu cobro (${proxCobro().fecha} incluido)` : "fin de mes";
 /* de dónde sale la plata del día a día: saldo de cada método − lo reservado.
    arr = el saldo viene del mes anterior sin que se haya confirmado este mes */
 function plataDetalle(k,pl){
@@ -1626,7 +1631,7 @@ function hastaDe(k,c,d){
     if(gastaEl(c,f) && ++n===d.dias) return f;
   return null;
 }
-// "≈ 22 días (lun a sáb), hasta el 2 ene". Si llega al cobro: "✓ hasta tu cobro (5 ene): 8 días (lun a sáb)"
+// "≈ 22 días (lun a sáb), hasta el 2 ene". Si llega al cobro: "✓ llega a tu cobro"
 const diasFecha = (k,c,d) => { const rd=resumenDias(c);
   if(d.llega) return `✓ llega a ${cobroLbl().replace(/ \(.*\)$/,"")}`;
   const h=hastaDe(k,c,d);
@@ -2036,7 +2041,7 @@ function cobroTxt(dl){
   const pc=proxCobro(), hasta = cobroLbl(), C=S.currency, sc=sobraCobro(VM);
   const corto = dl.filter(x=>!x.d.llega);   // sin saber la plata: categorías cuyo presupuesto no llega
   return `<div style="margin-top:6px"></div>`
-    + (sc && sc.sobra < -0.004
+    + (sc && sc.sobra < -JUSTO
       ? `<div style="color:var(--coral-dk)">No te alcanza: te faltan unos ${C} ${fmt(-sc.sobra)}</div>`
       : !sc ? (corto.length
         ? `<div style="color:var(--coral-dk)">Tu presupuesto no llega hasta ${hasta}: ${corto.map(x=>`${esc(x.c.name.toLowerCase())} ${diasFecha(VM,x.c.id,x.d)}`).join("; ")}</div>`
@@ -2045,7 +2050,8 @@ function cobroTxt(dl){
       ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--accent-dk)">
           <span>✓ Te alcanza y te sobran ${C} ${fmt(sc.sobra)}</span>
           <button class="chip" id="bpAlAhorro" style="padding:4px 11px;font-size:12px;flex:0 0 auto">Pasar al ahorro</button></div>`
-      : `<div style="color:var(--accent-dk)">✓ Te alcanza justo</div>`);
+      : `<div style="color:var(--accent-dk)">✓ Te alcanza justo${sc.sobra < -0.004
+          ? ` <span style="font-weight:400;color:var(--muted)">(con lo fijado por día te faltan ${C} ${fmt(-sc.sobra)})</span>` : ""}</div>`);
 }
 /* Inicio: cuánto hay guardado en cada fondo y si la cuenta aparte tiene lo que debe tener */
 function renderFondos(){
@@ -2739,9 +2745,11 @@ $("#pSave").onclick = ()=>{
   const pago={id:uid(), date:$("#pDate").value||today(), amount:amt, method:(pSrc && !cta) ? pSrc : null};
   if(cta) pago.cuenta=cta;
   d.pagos.push(pago);
+  const quito=cruzarPend();
   save(); closeSheet(shPay); renderAll();
   const r=faltaDeuda(d);
-  toast(r<=0.004 ? `¡Listo! Terminaste de pagar ${d.name} 🎉` : `Pago anotado ✓  Te faltan ${S.currency} ${fmt(r)}`);
+  toast((r<=0.004 ? `¡Listo! Terminaste de pagar ${d.name} 🎉` : `Pago anotado ✓  Te faltan ${S.currency} ${fmt(r)}`)
+        + (quito ? " · Quité su aviso del correo" : ""));
 };
 $("#pHist").onclick = e=>{
   const b=e.target.closest("[data-unpay]"); if(!b || !curPay) return;
@@ -3119,8 +3127,9 @@ $("#ahSave").onclick = ()=>{
       msg = `Listo ✓  +${C} ${fmt(amt)} en ${metOf(ahDest).name}` + (cat ? ` para ${cat.name}` : "");
     }
   }
-  S.ahorros.push(a); save(); closeSheet(shAho); renderAll();
-  toast(msg || `${dep ? "Guardado" : "Anotado"} ✓  En ${c.name} tienes ${C} ${fmt(saldoCta(c.id))}`);
+  S.ahorros.push(a); const quito=cruzarPend(); save(); closeSheet(shAho); renderAll();
+  toast((msg || `${dep ? "Guardado" : "Anotado"} ✓  En ${c.name} tienes ${C} ${fmt(saldoCta(c.id))}`)
+        + (quito ? " · Quité su aviso del correo" : ""));
 };
 
 /* ---------- hoja: fondo del ahorro ---------- */
@@ -3408,6 +3417,29 @@ function marcarYapeo(id, t){
   Y.pend = Y.pend.filter(x=>x.id!==id);
   if(t){ t.yape=id; if(it && !isTr(t)) Y.aprende[claveY(it)] = {type:t.type, cat:t.cat}; }
 }
+/* lo que pasas al ahorro, sacas del ahorro o pagas de una deuda no se anota desde «Por anotar de tu
+   correo», así que su aviso se quita solo: mismo monto, misma forma de pago, ±1 día y el mismo sentido
+   (sale o entra). Cada paso al ahorro o pago se usa para un solo aviso. Devuelve cuántos quitó */
+function cruzarPend(){
+  const Y=yp(); if(!Y.pend.length) return 0;
+  const dif=(a,b)=>Math.abs(new Date(a+"T00:00:00")-new Date(b+"T00:00:00"))/864e5;
+  const cand=[];
+  (S.ahorros||[]).forEach(a=>{ if(a.yape) return;
+    if(a.tipo!=="ret" && a.from) cand.push({o:a, tipo:"out", met:a.from, ref:"aho:"+a.id});
+    else if(a.tipo==="ret" && a.dest) cand.push({o:a, tipo:"in", met:a.dest, ref:"aho:"+a.id}); });
+  (S.debts||[]).forEach(d=>(d.pagos||[]).forEach(p=>{ if(!p.yape && p.method) cand.push({o:p, tipo:"out", met:p.method, ref:"pago:"+p.id}); }));
+  if(!cand.length) return 0;
+  let n=0;
+  Y.pend = Y.pend.filter(it=>{
+    if(it.via) return true;                     // una compra con tarjeta no es un paso al ahorro ni un pago
+    const f=it.fecha.slice(0,10), m=metDe(it);
+    const c=cand.filter(c=>!c.o.yape && c.tipo===it.tipo && c.met===m && Math.abs(c.o.amount-it.monto)<0.005 && dif(c.o.date,f)<=1)
+                .sort((a,b)=>dif(a.o.date,f)-dif(b.o.date,f))[0];
+    if(!c) return true;
+    c.o.yape=it.id; Y.hechos[it.id]=c.ref; n++; return false;
+  });
+  return n;
+}
 function anotarYapeo(id){
   const it=yp().pend.find(x=>x.id===id); if(!it) return;
   resetTx();
@@ -3426,12 +3458,13 @@ async function buscarYapeos(manual){
   if(ypBusy) return; ypBusy=true;
   if(manual) toast("Buscando en tu correo…");
   const Y=yp();
+  if(cruzarPend()){ save(); renderAll(); }
   try{
     const r = await fetch(g.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
                                   body:JSON.stringify({clave:g.clave, desde:Y.desde||today()})});
     const d = await r.json();
     if(!d || !d.ok){ if(manual) toast(d && d.error==="clave" ? "La clave no coincide con la de tu programa de Google" : "Tu programa de Google respondió con un error"); return; }
-    let n=0;
+    const nuevos=[];
     (Array.isArray(d.movs) ? d.movs : []).forEach(m=>{
       if(!m || !m.id || !(+m.monto>0) || !/^\d{4}-\d{2}-\d{2}/.test(m.fecha||"")) return;
       const id=String(m.id);
@@ -3443,8 +3476,10 @@ async function buscarYapeos(manual){
                 nombre:String(m.nombre||"").slice(0,50), fecha:String(m.fecha).slice(0,16)};
       if(m.op) it.op=String(m.op).slice(0,20);
       if(m.via==="tarjeta") it.via="tarjeta";
-      Y.pend.push(it); n++;
+      Y.pend.push(it); nuevos.push(id);
     });
+    cruzarPend();
+    const n=nuevos.filter(id=>Y.pend.some(x=>x.id===id)).length;
     Y.pend.sort((a,b)=>b.fecha.localeCompare(a.fecha));
     Y.ult=Date.now(); save(); renderAll();
     if(manual || n) toast(n ? `${n} ${n===1?"movimiento nuevo":"movimientos nuevos"} por anotar` : "No hay nada nuevo en tu correo");
